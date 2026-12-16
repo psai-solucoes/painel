@@ -3,6 +3,8 @@ import { D, detalhe, FAIXAS, CANAIS, SITUACOES, REUNIAO, formato } from './dados
 import { html, bruto, pinta, $, n, dur, quando, data, link, maiuscula, TRACO } from './util.js';
 import { ic, selo, vazio } from './pecas.js';
 import { texto } from './telas/formularios.js';
+// O link do briefing é pessoal de cada lead: a conversa aparece, o código do link não.
+const semLink = (t) => t && t.replace(/(?:https?:\/\/)?[\w.-]+\/f\/briefing\?\S+/gi, '[link pessoal do briefing]');
 
 const dl = (l) => { const v = l.filter(([, x]) => x != null && x !== ''); return v.length ? html`<dl class="dados">${v.map(([k, x]) => html`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl>` : ''; };
 const bloco = (t, c) => (c ? html`<section class="bl"><h3>${t}</h3>${c}</section>` : '');
@@ -49,7 +51,7 @@ function forms(l, x) {
 function conversa() {
   const c = atual.det?.conversa; if (!c) return espera(); if (!c.length) return vazio('Ainda não há conversa.', 'Nenhuma mensagem registrada com este lead.');
   let d0 = '';
-  return html`<ol class="chat">${c.map((m) => { const d = data(m.ocorrido_em), nd = d !== d0; d0 = d; return html`${nd ? html`<li class="dia">${d}</li>` : ''}<li class="${m.direcao === 'enviada' ? 'nos' : 'eles'}"><p>${m.texto || '(sem texto registrado)'}</p><small>${m.direcao === 'enviada' ? D.nomeSdr(m.sdr) : 'Lead'} · ${CANAIS[m.canal] || m.canal} · ${quando(m.ocorrido_em).split(' · ')[1]}${m.automatica && m.direcao === 'recebida' ? ' · resposta automática' : ''}</small></li>`; })}</ol>`;
+  return html`<ol class="chat">${c.map((m) => { const d = data(m.ocorrido_em), nd = d !== d0; d0 = d; return html`${nd ? html`<li class="dia">${d}</li>` : ''}<li class="${m.direcao === 'enviada' ? 'nos' : 'eles'}"><p>${semLink(m.texto) || '(sem texto registrado)'}</p><small>${m.direcao === 'enviada' ? D.nomeSdr(m.sdr) : 'Lead'} · ${CANAIS[m.canal] || m.canal} · ${quando(m.ocorrido_em).split(' · ')[1]}${m.automatica && m.direcao === 'recebida' ? ' · resposta automática' : ''}</small></li>`; })}</ol>`;
 }
 const TIPO = { lead_criado: 'Lead entrou', qualificado: 'Dentro do perfil', diagnostico_agendado: 'Diagnóstico marcado', diagnostico_cancelado: 'Diagnóstico cancelado', diagnostico_remarcado: 'Diagnóstico remarcado', diagnostico_realizado: 'Diagnóstico feito', diagnostico_faltou: 'Faltou no diagnóstico', diagnostico_confirmado: 'Confirmou o diagnóstico', reenvio_formulario: 'Respondeu o formulário de novo', formulario_respondido: 'Respondeu o formulário', mensagem_enviada: 'Mensagem enviada', resposta_lead: 'Lead respondeu', proposta_enviada: 'Proposta enviada', ganho: 'Venda', perdido: 'Perdido' };
 function historia() {
