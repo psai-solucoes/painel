@@ -9,10 +9,11 @@ const I = {
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.400M18.4 5.6 17 7M7 17l-1.4 1.4"/>', lua: '<path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10Z"/>',
   sair: '<path d="M14 4.500H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.500h7M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/>', gira: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.300L19.5 9M19.5 4.500V9H15"/>',
   recolhe: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M9.5 5v14"/>', baixa: '<path d="M12 4.500v10M8 11l4 4 4-4M5 19.500h14"/>', filtro: '<path d="M4.5 6.500h15M7.5 12h9M10.5 17.500h3"/>', ok: '<path d="m5.5 12.5 4 4 9-9"/>', olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+  canal: '<circle cx="5.5" cy="12" r="2.3"/><circle cx="18.5" cy="5.5" r="2.3"/><circle cx="18.5" cy="12" r="2.3"/><circle cx="18.5" cy="18.5" r="2.3"/><path d="M7.8 12h8.4M7.500 11 16.500 6.600M7.500 13l9 4.400"/>',
   copia: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.500V7A2.5 2.5 0 0 0 13 4.500H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.500h1.5"/>', fora: '<path d="M10 5.500H7A2.5 2.5 0 0 0 4.5 8v9A2.5 2.5 0 0 0 7 19.500h9a2.5 2.5 0 0 0 2.5-2.500v-3M13.5 4.500h6v6M19 5l-8 8"/>',
 };
 export const ic = (k) => _b(`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] || ''}</svg>`);
-export const MARCA = _b('<svg class="marca" viewBox="0 0 57 62" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8ae9ff"/><stop offset=".55" stop-color="#5b8cff"/><stop offset="1" stop-color="#b88cff"/></linearGradient></defs><rect class="m1" x="0" y="41" width="16.5" height="20" rx="3.8"/><rect class="m2" x="20" y="28" width="16.5" height="33" rx="3.8"/><rect fill="url(#mg)" x="40" y="14.5" width="16.5" height="46.5" rx="3.8"/><circle fill="url(#mg)" cx="48.3" cy="5.8" r="5.7"/></svg>');
+export const LOGO = _b('<svg class="logo" viewBox="0 0 214 62" preserveAspectRatio="xMinYMid slice" role="img" aria-label="PSAI"><defs><linearGradient id="marca" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1fa8e8"/><stop offset=".5" stop-color="#2f5bff"/><stop offset="1" stop-color="#7a45f0"/></linearGradient></defs><rect class="l1" y="41" width="16.5" height="20" rx="3.8"/><rect class="l2" x="20" y="28" width="16.5" height="33" rx="3.8"/><rect class="l3" x="40" y="14.5" width="16.5" height="46.5" rx="3.8"/><circle class="l3 lb" cx="48.3" cy="5.8" r="5.7"/><text x="70" y="58.5">PSAI</text></svg>');
 
 export const cabeca = (sobre, titulo, dir) => html`<header class="cab"><div><p class="sobre">${sobre}</p><h1>${titulo}</h1></div><p class="cab-d">${dir}</p></header>`;
 export const abas = (lista, ativa, rotulo) => html`<nav class="abas" aria-label="${rotulo}">${lista.map(([k, t, u]) => html`<a href="${u}" ${k === ativa ? _b('aria-current="page"') : ''}>${t}</a>`)}</nav>`;
@@ -49,7 +50,7 @@ export function colunas(dias, series) {
   const salto = Math.ceil(dias.length / 12), marcas = []; for (let y = 0; y <= topo; y += passo) marcas.push(y);
   return html`<div class="leg">${series.map((s) => html`<span><i style="background:var(--${s.cor})"></i>${s.t}</span>`)}</div>
   <div class="cols" role="img" aria-label="${series.map((s) => `${s.t}: ${n(s.v.reduce((a, b) => a + b, 0))}`).join('; ')}"><div class="grade">${marcas.map((y) => html`<span style="bottom:${(y / topo) * 100}%"><em>${n(y)}</em></span>`)}</div>
-  <div class="pilhas">${dias.map((d, i) => html`<div class="pilha" data-dica="${dm(d)} · ${series.map((s) => `${s.t}: ${n(s.v[i])}`).join(' · ')}"><div>${series.map((s) => (s.v[i] ? html`<i style="height:${(s.v[i] / topo) * 100}%;background:var(--${s.cor})"></i>` : ''))}</div><span>${i % salto === 0 ? dm(d) : ''}</span></div>`)}</div></div>`;
+  <div class="pilhas">${dias.map((d, i) => html`<div class="pilha" data-dica="${dm(d)} · ${series.map((s) => `${s.t}: ${n(s.v[i])}`).join(' · ')}"><div>${series.map((s) => (s.v[i] ? html`<i style="height:${(s.v[i] / topo) * 100}%;background:var(--${s.cor})"></i>` : ''))}</div><span${i % (salto * 2) ? _b(' class="par"') : ''}>${i % salto === 0 ? dm(d) : ''}</span></div>`)}</div></div>`;
 }
 const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export function calor(pontos) {

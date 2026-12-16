@@ -1,15 +1,16 @@
 import { entrar, sair, retomar, quandoSair, usuario } from './api.js';
 import { D, carregar, esquecer } from './dados.js';
 import { html, bruto, pinta, $, $$, hora, semAcento, quando, avisar, n } from './util.js';
-import { ic, MARCA, opcoes, combina, selo } from './pecas.js';
+import { ic, LOGO, opcoes, combina, selo } from './pecas.js';
 import { est, lerEndereco, gravar, ir, periodo, passa, escolha, barra, menuPeriodo, menuFaceta, chaves } from './filtros.js';
 import * as formularios from './telas/formularios.js';
 import * as crm from './telas/crm.js';
 import * as gerencial from './telas/gerencial.js';
 import * as agenda from './telas/agenda.js';
+import * as canais from './telas/canais.js';
 import * as ficha from './ficha.js';
 
-const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']] };
+const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']] };
 const A_CADA = 5 * 6e4;
 const conteudo = $('#conteudo'), lateral = $('#lateral');
 let lendo = false, falhou = false;
@@ -19,11 +20,11 @@ const tela = () => TELAS[est.tela][1];
 function menu() {
   const item = (k, aba, t, i, ativo) => html`<a href="${ir(k, aba)}" ${ativo ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`;
   const g = est.tela === 'gerencial' ? est.aba : null;
-  pinta(lateral, html`<div class="lat-m"><span class="lat-l">${MARCA}</span><span class="lat-n"><b>PSAI</b><small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
+  pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
-  <nav aria-label="Telas"><p>Captação</p>${item('formularios', '', 'Formulários', 'form', est.tela === 'formularios')}<p>Comercial</p>${item('crm', '', 'CRM de leads', 'crm', est.tela === 'crm')}${item('agenda', '', 'Agendamentos', 'cal', est.tela === 'agenda')}
+  <nav aria-label="Telas"><p>Captação</p>${item('formularios', '', 'Formulários', 'form', est.tela === 'formularios')}${item('canais', '', 'Canais', 'canal', est.tela === 'canais')}<p>Comercial</p>${item('crm', '', 'CRM de leads', 'crm', est.tela === 'crm')}${item('agenda', '', 'Agendamentos', 'cal', est.tela === 'agenda')}
   <p>Tráfego</p>${item('gerencial', '', 'Visão gerencial', 'camp', g != null && !['criativos', 'anti-curioso'].includes(g))}${item('gerencial', 'criativos', 'Criativos', 'olho', g === 'criativos')}${item('gerencial', 'anti-curioso', 'Anti-curioso', 'filtro', g === 'anti-curioso')}</nav>
-  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button><div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="tema" aria-label="Trocar tema claro ou escuro">${ic(document.documentElement.dataset.tema === 'claro' ? 'lua' : 'sol')}</button><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`);
+  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button><div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="tema" aria-label="Trocar tema claro ou escuro">${ic(document.documentElement.dataset.tema === 'escuro' ? 'sol' : 'lua')}</button><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`);
 }
 const sinc = () => (lendo ? 'Atualizando...' : falhou ? 'Sem conexão, tentar de novo' : D.em ? `Atualizado às ${hora(D.em)}` : 'Aguardando');
 const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc(); s.parentElement.dataset.gira = lendo; } };
@@ -55,9 +56,9 @@ const entrada = $('#entrada');
 function pedirEntrada(msg) {
   for (const d of $$('dialog[open]')) if (d !== entrada) d.close();
   fecharMenu(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
-  pinta(entrada, html`<form id="f-entrar" method="dialog"><span class="lat-l g">${MARCA}</span><h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
+  pinta(entrada, html`<form id="f-entrar" method="dialog">${LOGO}<h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
   <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label><label>Senha<span class="senha"><input name="senha" type="password" autocomplete="current-password" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>
-  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button></form>`);
+  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button></form><img src="img/degraus.webp" width="746" height="900" alt="">`);
   if (!entrada.open) entrada.showModal(); $('[name=usuario]', entrada).focus();
 }
 entrada.addEventListener('cancel', (e) => e.preventDefault());
@@ -104,7 +105,7 @@ const zeraPag = () => { for (const t of Object.values(est.tabs || {})) t.pag = 0
 const ACOES = {
   menu() { document.body.classList.add('menu-aberto'); $('#veu').hidden = false; $('#lateral a')?.focus(); }, 'fechar-menu'() { document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; },
   recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
-  tema() { const t = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro'; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } menu(); },
+  tema() { const t = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } menu(); },
   async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
   periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), faceta(b) { const [f, o] = contagem(b.dataset.k); abrirMenu(b, menuFaceta(f, o), f.t); },
   atalho(b) { const [p, d, a] = chaves(); est.q.delete(d); est.q.delete(a); muda(p, b.dataset.k); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); },

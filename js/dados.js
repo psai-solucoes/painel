@@ -12,6 +12,19 @@ export const REUNIAO = { marcada: 'Marcada', remarcada: 'Remarcada', realizada: 
 export const chegada = (l) => (!l ? 'Sem lead' : l.pago ? 'Campanha' : l.formulario ? 'Orgânico' : 'Prospecção');
 const ORIGENS = { solides: 'Sólides', infojobs: 'InfoJobs', outro_site_de_vagas: 'Outros sites de vagas', linkedin: 'LinkedIn', google_maps: 'Google Maps', diretorio: 'Diretórios', site_empresa: 'Site da empresa', gupy: 'Gupy', formulario_psai: 'Formulário PSAI', outro: 'Outra' };
 const FORMS = { checagem: 'Antes de contratar', briefing: 'Briefing da empresa', 'checagem-teste': 'Teste: Antes de contratar', 'briefing-teste': 'Teste: Briefing', 'pre-diagnostico-teste': 'Teste: Pré-diagnóstico' };
+const MET_CONVERSA = { whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Direct do Instagram', instagram_direct: 'Direct do Instagram', linkedin: 'LinkedIn', telefone: 'Telefone' };
+const MET_CODIGO = { 'email-assinatura': 'E-mail', 'ig-bio': 'Link na bio', 'ig-stories': 'Stories e posts', 'li-perfil': 'LinkedIn', 'li-post': 'LinkedIn', 'site-botao': 'Site da PSAI' };
+// O canal de cada visita ao formulário, pela etiqueta do link; sem etiqueta, pela página de onde a pessoa saiu.
+function metodoVisita(u, codigo, ref, fb, pago) {
+  const o = String(u?.utm_source || '').toLowerCase(), m = String(u?.utm_medium || '').toLowerCase(), insta = /^(ig|instagram)/.test(o);
+  if (pago) return /linkedin/.test(o) ? 'Anúncios do LinkedIn' : /google/.test(o) ? 'Anúncios do Google' : 'Anúncios da Meta';
+  if (MET_CODIGO[codigo]) return MET_CODIGO[codigo];
+  if (m === 'bio' || /link_?in_?bio/i.test(u?.utm_content || '')) return 'Link na bio';
+  if (insta) return /^(dm|direct|outbound)$/.test(m) ? 'Direct do Instagram' : 'Stories e posts';
+  if (/mail/.test(o)) return 'E-mail'; if (/whats/.test(o)) return 'WhatsApp'; if (/linkedin/.test(o) || /linkedin|lnkd/.test(ref)) return 'LinkedIn';
+  if (/instagram|facebook/.test(ref) || fb || /^(fb|facebook)/.test(o)) return 'Instagram ou Facebook'; if (/google|bing/.test(ref + o)) return 'Busca na internet';
+  return /psai-solucoes/.test(ref) || o === 'site' ? 'Site da PSAI' : 'Link direto';
+}
 const UTM = { instagram: 'Instagram', ig: 'Instagram', facebook: 'Facebook', fb: 'Facebook', linkedin: 'LinkedIn', google: 'Google', email: 'E-mail', site: 'Site da PSAI' };
 
 // O segmento chega em texto livre (mais de 300 jeitos de escrever). Agrupa em famílias para dar para filtrar.
@@ -129,12 +142,15 @@ export async function carregar() {
     x.deixou = !!f.deixou_whatsapp; x.min = x.fim ? (new Date(x.fim) - new Date(x.inicio)) / 6e4 : null;
     x.faixa = r.faixa || null; x.pontos = r.pontos ?? null;
     x.campaign_id = f.campaign_id || null; x.ad_id = f.ad_id || null;
-    x.campanha = campanha(f.campaign_id) || (pago(f.utms) ? f.utms.utm_campaign : null) || null;
-    x.conjunto = x.campanha ? f.utms?.utm_term || null : null;
-    x.anuncio = anuncio(f.ad_id) || f.utms?.utm_content || null; x.criativo = criativo(x.anuncio); x.pago = !!x.campanha;
-    const ref = (() => { try { return new URL(s.referrer).hostname.replace(/^www\./, ''); } catch { return ''; } })();
-    const u = String(f.utms?.utm_source || '').toLowerCase();
-    x.origem = x.campanha ? 'Anúncio da Meta' : f.origem_codigo ? tOrig.get(f.origem_codigo)?.descricao || f.origem_codigo : u ? UTM[u] || maiuscula(u) : /instagram/.test(ref) ? 'Instagram' : /facebook/.test(ref) || s.fbclid ? 'Facebook ou Instagram' : /psai-solucoes/.test(ref) ? 'Site da PSAI' : ref || 'Link direto';
+    // Quem passa pelo nosso site antes de abrir o formulário traz a etiqueta no endereço da página anterior.
+    const vem = (() => { try { return new URL(s.referrer); } catch { return null; } })(), ref = vem ? vem.hostname.replace(/^www\./, '') : '', pv = vem?.searchParams;
+    const et = f.utms?.utm_source ? f.utms : pv?.get('utm_source') ? Object.fromEntries([...pv].filter(([q]) => q.startsWith('utm_'))) : f.utms;
+    x.campanha = campanha(f.campaign_id) || (pago(et) ? et.utm_campaign : null) || null;
+    x.conjunto = x.campanha ? et?.utm_term || null : null;
+    x.anuncio = anuncio(f.ad_id) || (/link_?in_?bio/i.test(et?.utm_content || '') ? null : et?.utm_content) || null; x.criativo = criativo(x.anuncio); x.pago = !!x.campanha;
+    const u = String(et?.utm_source || '').toLowerCase(), fb = !!s.fbclid || !!pv?.has('fbclid');
+    x.origem = x.campanha ? 'Anúncio da Meta' : f.origem_codigo ? tOrig.get(f.origem_codigo)?.descricao || f.origem_codigo : u ? UTM[u] || maiuscula(u) : /instagram/.test(ref) ? 'Instagram' : /facebook/.test(ref) || fb ? 'Facebook ou Instagram' : /psai-solucoes/.test(ref) ? 'Site da PSAI' : ref || 'Link direto';
+    x.metodo = metodoVisita(et, f.origem_codigo, ref, fb, x.pago); x.ativo = et?.utm_medium === 'outbound';
     x.nome = lead?.nome_contato || d.lead_nome || d.lead_empresa || lead?.empresa || null;
     x.reuniao = lead?.reuniao || null;
     x.busca = semAcento([x.nome, lead?.empresa, d.lead_email, lead?.codigo_lead, ...Object.entries(d).filter(([q]) => !/^(wpp|consent)/.test(q)).map(([, v]) => (typeof v === 'object' ? JSON.stringify(v) : v))].join(' '));
@@ -151,8 +167,14 @@ export async function carregar() {
     l.anuncio = anuncio(l.ad_id) || a?.anuncio || null; l.criativo = criativo(l.anuncio); l.conjunto = c?.conjunto || null; l.pago = !!l.campanha;
     l.origemForm = l.formulario ? (l.campanha ? 'Anúncio da Meta' : l.fichas.at(-1)?.origem || tOrig.get(l.origem_codigo)?.descricao || 'Link direto') : null;
   }
+  // Canal de cada lead: o do primeiro contato. Quem veio pelo formulário conta no dia em que deixou o contato; quem nós chamamos, no dia da primeira mensagem.
+  for (const l of leads) {
+    const p = (intPorLead.get(l.id) || []).filter((i) => !i.automatica).sort((a, b) => (a.ocorrido_em < b.ocorrido_em ? -1 : 1))[0], v = l.formulario ? l.fichas.at(-1) : null;
+    if (l.formulario) { l.metodo = l.pago ? (/^Anúncios/.test(v?.metodo || '') ? v.metodo : 'Anúncios da Meta') : v?.metodo || MET_CODIGO[l.origem_codigo] || 'Link direto'; l.ativo = !!v?.ativo; l.alcDia = l.dia; }
+    else { l.alcDia = p?.dia || dia(l.t.primeira_mensagem_em || l.primeiro_contato_em); l.metodo = l.alcDia ? MET_CONVERSA[p?.canal || l.canal_contato] || 'Outro canal' : null; l.ativo = p?.direcao !== 'recebida'; }
+  }
   const testes = new Set(leads.filter((l) => l.teste).map((l) => l.id));
-  for (const i of inter) { i.teste = !!i.teste || testes.has(i.lead_id); i.nomeSdr = nomeSdr(i.sdr); }
+  for (const i of inter) { i.lead = tLead.get(i.lead_id) || null; i.metodo = MET_CONVERSA[i.canal] || 'Outro canal'; i.teste = !!i.teste || testes.has(i.lead_id); i.nomeSdr = nomeSdr(i.sdr); }
   for (const r of reunioes) { r.teste = !!r.teste || testes.has(r.lead_id); r.lead = tLead.get(r.lead_id) || null; prepara(r); }
   function prepara(r) {
     const l = r.lead; r.estado = r.sit === 'marcada' && new Date(r.fim || r.inicio) < Date.now() - 36e5 ? 'semreg' : r.sit;
