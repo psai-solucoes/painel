@@ -35,7 +35,7 @@ export function corpo(xs) {
   if (a === 'origens') return quadro('origens', 'Por origem', 'Origem', xs, inv.map((i) => ({ ...i, canal: 'Anúncio da Meta' })), (x) => x.canal, 'De onde a pessoa veio antes de abrir o formulário.');
   ultimo = null; return html`${overview(xs, inv, per, { base, invest, facetas, aviso })}<div class="tres">${cartao('Leads por campanha', barras(conta(xs.filter(ehLead), (x) => x.campanha || SEM), { acao: 'campanha' }), { sub: 'clique para filtrar' })}${cartao('Leads por criativo', barras(conta(xs.filter(ehLead), (x) => x.criativo || SEMC).slice(0, 8), { acao: 'criativo', cor: 's4' }), { sub: 'clique para filtrar' })}${cartao('Leads por origem', barras(conta(xs.filter(ehLead), (x) => x.canal), { acao: 'origem', cor: 's2' }), { sub: 'clique para filtrar' })}</div>`;
 }
-const aviso = () => (D.invest.length ? '' : html`<p class="aviso"><b>Gasto, impressões e cliques ainda não chegam aqui.</b> Falta a Meta liberar a leitura da conta de anúncios da PSAI. Visitas, leads, diagnósticos e vendas já contam. Nome da campanha e do criativo vem do link do anúncio.</p>`);
+const aviso = () => (D.invest.length ? '' : html`<p class="aviso"><b>Ainda não há gasto registrado.</b> Gasto, impressões e cliques entram sozinhos, três vezes ao dia, quando uma campanha nossa estiver no ar. Visitas, leads, diagnósticos e vendas já contam. Nome da campanha e do criativo vem do link do anúncio.</p>`);
 
 const linhas = (xs, inv, f) => { const ks = new Set([...xs.map(f), ...inv.map(f)]); return [...ks].filter((k) => k != null).map((k) => ({ nome: k, ...soma(xs.filter((x) => f(x) === k), inv.filter((x) => f(x) === k)) })); };
 const dinheiro = (k, t) => ({ k, t, num: 1, v: (x) => x[k] || null, c: (x) => (x[k] ? brl(x[k]) : TRACO) });
