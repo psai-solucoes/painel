@@ -2,7 +2,8 @@ import { entrar, sair, retomar, quandoSair, usuario } from './api.js';
 import { D, carregar, esquecer } from './dados.js';
 import { html, bruto, pinta, $, $$, hora, semAcento, quando, avisar, n } from './util.js';
 import { ic, LOGO, opcoes, combina, selo } from './pecas.js';
-import { est, lerEndereco, gravar, ir, periodo, passa, escolha, barra, menuPeriodo, menuFaceta, chaves } from './filtros.js';
+import { est, lerEndereco, gravar, ir, periodo, passa, escolha, barra, menuPeriodo, menuFiltros, chaves } from './filtros.js';
+import * as inicio from './telas/inicio.js';
 import * as formularios from './telas/formularios.js';
 import * as crm from './telas/crm.js';
 import * as gerencial from './telas/gerencial.js';
@@ -12,10 +13,11 @@ import * as automacoes from './telas/automacoes.js';
 import * as links from './telas/links.js';
 import * as ficha from './ficha.js';
 
-const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
+const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
+  ['', [['inicio', '', 'Início', 'casa']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
-  ['Visão gerencial', [['gerencial', '', 'Overview', 'painel'], ['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
+  ['Visão gerencial', [['gerencial', '', 'Visão geral', 'painel'], ['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
   ['Operação', [['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
 ];
 const A_CADA = 5 * 6e4;
@@ -28,7 +30,7 @@ function menu() {
   const item = ([k, aba, t, i]) => html`<a href="${ir(k, aba)}" ${est.tela === k && (k !== 'gerencial' || est.aba === aba) ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`, rolou = $('nav', lateral)?.scrollTop || 0;
   pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
-  <nav aria-label="Telas">${NAV.map(([g, l]) => html`<p>${g}</p>${l.map(item)}`)}</nav>
+  <nav aria-label="Telas">${NAV.map(([g, l]) => html`${g ? html`<p>${g}</p>` : ''}${l.map(item)}`)}</nav>
   <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' });
 }
 // Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
@@ -44,10 +46,11 @@ function desenhar({ so } = {}) {
   const t = tela();
   if (so !== 'corpo') {
     if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
-    const ab = $('#barra .facetas')?.classList.contains('aberta'); pinta($('#topo'), t.topo());
-    pinta($('#barra'), barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca, semPeriodo: t.semPeriodo, semTestes: t.semTestes })); if (ab) $('#barra .facetas').classList.add('aberta');
+    pinta($('#topo'), t.topo());
+    pinta($('#barra'), t.semBarra ? '' : barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca, semPeriodo: t.semPeriodo, semTestes: t.semTestes }));
   } else pinta($('#topo'), t.topo());
   linhasAgora = filtrar(); pinta($('#corpo'), t.corpo(linhasAgora));
+  if (!suspenso.hidden && suspenso.classList.contains('lado-f')) pintaFiltros();
 }
 function esqueleto() { pinta(conteudo, html`<div class="esq" aria-label="Carregando os dados"><i class="a"></i><i class="b"></i><div>${[1, 2, 3, 4, 5, 6, 7, 8].map(() => html`<i></i>`)}</div><i class="c"></i></div>`); }
 
@@ -80,7 +83,7 @@ function abrirPainel() { rota(true); atualizar(true); }
 
 /* ── rotas ── */
 function rota(primeira) {
-  const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'formularios'; est.aba = ''; gravar(); }
+  const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'inicio'; est.aba = ''; gravar(); }
   if (est.aba && !TELAS[est.tela][3].includes(est.aba)) { est.aba = ''; gravar(); }
   if (document.body.dataset.fora) return; if (antes !== est.tela) est.mais = {};
   document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); menu(); desenhar(); if (!primeira) { scrollTo(0, 0); if (D.pronto) conteudo.focus({ preventScroll: true }); }
@@ -90,13 +93,25 @@ addEventListener('hashchange', () => rota());
 /* ── menu suspenso ── */
 const suspenso = document.createElement('div'); suspenso.id = 'menu'; suspenso.className = 'suspenso'; suspenso.hidden = true; suspenso.setAttribute('role', 'dialog'); document.body.append(suspenso); let dono = null;
 function abrirMenu(bt, corpo, rot) {
-  const sel = bt.dataset.k ? `[data-acao="faceta"][data-k="${bt.dataset.k}"]` : '[data-acao="periodo"]'; if (!suspenso.hidden && dono === sel) return fecharMenu(true);
-  dono = sel; pinta(suspenso, corpo); suspenso.setAttribute('aria-label', rot); suspenso.hidden = false; const r = bt.getBoundingClientRect(), w = suspenso.offsetWidth, h = suspenso.offsetHeight;
+  const sel = '[data-acao="periodo"]'; if (!suspenso.hidden && dono === sel) return fecharMenu(true);
+  dono = sel; suspenso.classList.remove('lado-f'); pinta(suspenso, corpo); suspenso.setAttribute('aria-label', rot); suspenso.hidden = false; const r = bt.getBoundingClientRect(), w = suspenso.offsetWidth, h = suspenso.offsetHeight;
   if (innerWidth > 640) { suspenso.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`; suspenso.style.top = `${r.bottom + 8 + h > innerHeight && r.top > h ? r.top - h - 8 : Math.max(12, Math.min(r.bottom + 8, innerHeight - h - 12))}px`; } else suspenso.removeAttribute('style');
   (suspenso.querySelector('input,button') || suspenso).focus({ preventScroll: true });
 }
 function fecharMenu(volta) { if (suspenso.hidden) return; suspenso.hidden = true; if (volta) $(dono)?.focus(); }
-function contagem(k) { const t = tela(), f = t.facetas.find((x) => x.k === k); return [f, opcoes(t.base().filter((x) => passa(x, t.facetas, k)), f, f.ordem)]; }
+const grupos = () => { const t = tela(), fs = facetasTela(), base = t.base(); return fs.map((f) => [f, opcoes(base.filter((x) => passa(x, fs, f.k)), f, f.ordem)]); };
+// O painel de filtros fica aberto enquanto a pessoa escolhe; a tela atrás já muda junto.
+function pintaFiltros() {
+  const a = document.activeElement, foco = suspenso.contains(a) ? (a.dataset.muda === 'faceta' ? `input[data-k="${a.dataset.k}"][value="${CSS.escape(a.value)}"]` : a.dataset.muda ? `[data-muda=${a.dataset.muda}]` : a.dataset.acao ? `footer [data-acao=${a.dataset.acao}]` : null) : null;
+  const g = $('.m-gs', suspenso), y = g?.scrollTop || 0, aberto = $('details[open]', suspenso)?.dataset.g, acha = $('details[open] [data-acha]', suspenso)?.value, yl = $('details[open] .m-lis', suspenso)?.scrollTop || 0;
+  pinta(suspenso, menuFiltros(grupos(), { aberto, total: linhasAgora.length, semTestes: tela().semTestes })); $('.m-gs', suspenso).scrollTop = y;
+  const c = $('details[open] [data-acha]', suspenso); if (c && acha) { c.value = acha; achaOpcao(c); } const li = $('details[open] .m-lis', suspenso); if (li) li.scrollTop = yl; if (foco) $(foco, suspenso)?.focus({ preventScroll: true });
+}
+function abrirFiltros() {
+  dono = '[data-acao="filtros"]'; suspenso.removeAttribute('style'); suspenso.classList.add('lado-f'); suspenso.setAttribute('aria-label', 'Filtros'); pinta(suspenso, ''); suspenso.hidden = false; pintaFiltros();
+  const l = facetasTela(), k = (l.find((f) => escolha(f.k).length) || l[0])?.k, d = k && $(`details[data-g="${k}"]`, suspenso); if (d) d.open = true; $('summary', suspenso)?.focus({ preventScroll: true });
+}
+const achaOpcao = (c) => { const q = semAcento(c.value); $$('label', c.closest('.m-fac')).forEach((l) => { l.hidden = !semAcento(l.querySelector('span').textContent).includes(q); }); };
 
 /* ── busca rápida ── */
 const paleta = $('#busca');
@@ -114,13 +129,15 @@ const ACOES = {
   recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
   tema(b) { const t = b.dataset.v; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } for (const x of $$('[data-acao=tema]')) x.setAttribute('aria-pressed', x.dataset.v === t); },
   async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
-  periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), faceta(b) { const [f, o] = contagem(b.dataset.k); abrirMenu(b, menuFaceta(f, o), f.t); },
+  periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), filtros() { !suspenso.hidden && suspenso.classList.contains('lado-f') ? fecharMenu(true) : abrirFiltros(); }, 'fechar-filtros'() { fecharMenu(true); },
+  tirar(b) { const k = b.dataset.f, s = escolha(k).filter((x) => x !== b.dataset.v); est.q.delete(k); for (const x of s) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); $('.fichas button, [data-acao=filtros]')?.focus(); },
   atalho(b) { const [p, d, a] = chaves(); est.q.delete(d); est.q.delete(a); muda(p, b.dataset.k); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); },
   filtrar(b) { const k = b.dataset.f, v = b.dataset.v, s = escolha(k); est.q.delete(k); if (!(s.length === 1 && s[0] === v)) est.q.append(k, v); zeraPag(); gravar(); desenhar({ so: 'tudo' }); },
   param(b) { muda(b.dataset.k, b.dataset.v); desenhar({ so: 'tudo' }); $(`[data-acao=param][data-v="${CSS.escape(b.dataset.v)}"]`)?.focus(); },
   dia(b) { const d = b.dataset.v, [p, i, f] = chaves(), ja = est.q.get(p) === 'livre' && est.q.get(i) === d && est.q.get(f) === d; est.q.set('m', d.slice(0, 7)); if (ja) { est.q.delete(i); est.q.delete(f); muda(p, null); } else { est.q.set(i, d); est.q.set(f, d); muda(p, 'livre'); } desenhar({ so: 'tudo' }); $(`[data-acao=dia][data-v="${d}"]`)?.focus(); },
-  limpar() { for (const f of tela().facetas) est.q.delete(f.k); muda('q', null); desenhar({ so: 'tudo' }); $('#q').focus(); },
-  'mostrar-filtros'(b) { b.setAttribute('aria-expanded', $('#barra .facetas').classList.toggle('aberta')); },
+  limpar() { for (const f of tela().facetas) est.q.delete(f.k); est.q.delete('testes'); muda('q', null); desenhar({ so: 'tudo' }); if (suspenso.hidden) $('#q')?.focus(); },
+  // Tabela larga: abre e fecha as colunas de detalhe.
+  colunas(b) { const t = ((est.tabs ??= {})[b.dataset.tab] ??= {}); t.tudo = !t.tudo; corpoMantem(); $(`[data-acao=colunas][data-tab="${b.dataset.tab}"]`)?.focus({ preventScroll: true }); },
   ordenar(b) { const t = ((est.tabs ??= {})[b.dataset.tab] ??= {}), at = b.closest('th').getAttribute('aria-sort'); t.desc = at ? at === 'ascending' : b.closest('th').classList.contains('num'); t.ord = b.dataset.k; t.pag = 0; corpoMantem(); $(`.tab[data-tab="${b.dataset.tab}"] [data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); },
   pagina(b) { ((est.tabs ??= {})[b.dataset.tab] ??= {}).pag = Number(b.dataset.p); desenhar({ so: 'corpo' }); $(`.tab[data-tab="${b.dataset.tab}"]`)?.closest('.card').scrollIntoView({ block: 'start' }); },
   mais(b) { const c = b.dataset.c; est.mais = { ...est.mais, [c]: (est.mais?.[c] || 30) + 30 }; corpoMantem(); }, abrir(b) { if (paleta.open) paleta.close(); ficha.abrir(b.dataset.tipo, b.dataset.id); },
@@ -131,7 +148,7 @@ function corpoMantem() { const y = scrollY, q = $('.quadro'), p = q && [q.scroll
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-acao]');
-  if (!suspenso.hidden && !suspenso.contains(e.target) && !b?.matches('[data-acao=faceta],[data-acao=periodo]')) fecharMenu();
+  if (!suspenso.hidden && !suspenso.contains(e.target) && !b?.matches('[data-acao=filtros],[data-acao=periodo]')) fecharMenu();
   if (b && !(b.tagName === 'TR' && getSelection()?.toString())) ACOES[b.dataset.acao]?.(b);
   else if (e.target.matches?.('dialog') && e.target !== entrada) e.target.close();
 });
@@ -139,11 +156,13 @@ document.addEventListener('change', (e) => {
   const m = e.target.dataset?.muda; if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
   if (m === 'faceta') { const k = e.target.dataset.k, v = e.target.value, s = escolha(k).filter((x) => x !== v); est.q.delete(k); for (const x of [...s, ...(e.target.checked ? [v] : [])]) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); }
 });
+// Guarda o que a pessoa abriu, porque a tela se redesenha sozinha a cada 5 minutos.
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.dobra; if (k) (est.abertos ??= {})[k] = e.target.open; }, true);
 let espera;
 document.addEventListener('input', (e) => {
   if (e.target.id === 'q') { clearTimeout(espera); espera = setTimeout(() => { muda('q', e.target.value.trim()); desenhar({ so: 'corpo' }); }, 160); }
   if (e.target.id === 'bq') achar(e.target.value);
-  if (e.target.matches('[data-acha]')) { const q = semAcento(e.target.value); $$('.m-lis label').forEach((l) => { l.hidden = !semAcento(l.querySelector('span').textContent).includes(q); }); }
+  if (e.target.matches('[data-acha]')) achaOpcao(e.target);
 });
 document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
 document.addEventListener('keydown', (e) => {
@@ -154,7 +173,7 @@ document.addEventListener('keydown', (e) => {
 });
 const dica = $('#dica');
 document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('[data-dica]'); if (!a) { dica.hidden = true; return; } dica.textContent = a.dataset.dica; dica.hidden = false; const r = a.getBoundingClientRect(), w = dica.offsetWidth; dica.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`; dica.style.top = `${Math.max(8, r.top - dica.offsetHeight - 8)}px`; });
-addEventListener('scroll', () => { dica.hidden = true; if (!suspenso.hidden && innerWidth > 640) fecharMenu(); }, { passive: true });
+addEventListener('scroll', () => { dica.hidden = true; if (!suspenso.hidden && innerWidth > 640 && !suspenso.classList.contains('lado-f')) fecharMenu(); }, { passive: true });
 setInterval(() => { if (!document.hidden && usuario() && D.pronto) atualizar(true); }, A_CADA);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario() && D.pronto && Date.now() - D.em > A_CADA) atualizar(true); });
 

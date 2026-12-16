@@ -1,6 +1,6 @@
 import { D, SITUACOES, FAIXAS } from '../dados.js';
 import { html, n, pct, pt, dur, mediana, quando, conta, horaNum, csv, TRACO, plural } from '../util.js';
-import { ic, cabeca, abas, kpis, cartao, funil, barras, colunas, calor, rosca, tabelaH, selo, delta, vazio, elos } from '../pecas.js';
+import { ic, cabeca, abas, kpis, cartao, funil, barras, colunas, calor, rosca, tabelaH, selo, delta, vazio, elos, dobras } from '../pecas.js';
 import { REGUA, evasao } from '../contas.js';
 import { est, aqui, ir, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
 
@@ -22,8 +22,10 @@ function escolhido() {
 }
 export function base(per = periodo()) { const f = escolhido(); return D.fichas.filter((x) => (comTestes() || !x.teste) && (!f || x.slug === f.slug) && dentro(per, x.dia)); }
 
-export const topo = () => html`${cabeca('Captação · Formulários', 'Preenchimento dos formulários', 'Cada linha é uma visita ao formulário, do primeiro toque ao envio.')}
+export const topo = () => html`${cabeca('Formulários', 'Quantas pessoas abrem, quantas terminam e onde elas param.', copiaLink())}
   ${abas([['geral', 'Visão geral', aqui('')], ['preenchimentos', 'Preenchimentos', aqui('preenchimentos')], ['respostas', 'Respostas', aqui('respostas')]], aba(), 'Formulários')}`;
+// O link do formulário escolhido fica sempre à mão, no topo.
+function copiaLink() { const f = escolhido(), x = f && D.links.find((k) => k.grupo === 'Formulários' && k.url.replace(/\/$/, '').endsWith(`/${f.slug}`)); return x ? html`<button type="button" class="bt2" data-acao="copiar" data-v="${x.url}">${ic('copia')}Copiar link do formulário</button>` : ''; }
 export function antes() {
   const f = escolhido(), l = lista();
   return html`<div class="seg" role="group" aria-label="Formulário">${l.map((x) => html`<button type="button" data-acao="param" data-k="f" data-v="${x.slug}" aria-pressed="${x === f}">${x.nome}</button>`)}${aba() === 'preenchimentos' ? html`<button type="button" data-acao="param" data-k="f" data-v="todos" aria-pressed="${!f}">Todos</button>` : ''}</div>`;
@@ -36,31 +38,35 @@ const numeros = (l) => {
 export function corpo(l) {
   const a = aba(); if (a === 'preenchimentos') return tabela(l); if (a === 'respostas') return respostas(l);
   const per = periodo(), f = escolhido(); if (!f) return vazio('Nenhum formulário publicado.');
-  return html`${links(f)}${geral(l, f, per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : null)}`;
+  return geral(l, f, per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : null, { extra: [links(f)] });
 }
 function links(f) {
   const ls = D.links.filter((x) => x.grupo === 'Formulários' && (!x.interno || comTestes())), lugar = f.slug === 'checagem' ? D.links.filter((x) => /^Antes de contratar/.test(x.grupo)) : [];
-  if (!ls.length) return '';
-  return cartao('Links dos formulários', html`<div class="lado">${elos(ls)}</div>${lugar.length ? html`<details class="mais-elos"><summary>${ic('seta')}Um link para cada lugar (${n(lugar.length)})</summary><p class="nota">É o mesmo formulário. Cada link marca de onde a pessoa veio.</p><div class="lado">${elos(lugar)}</div></details>` : ''}`, { sub: html`<a href="${ir('links')}">Ver todos os links</a>` });
+  if (!ls.length) return null;
+  return ['links', 'Links dos formulários', 'copiar e colar', html`<div class="lado">${elos(ls)}</div>${lugar.length ? html`<details class="mais-elos"><summary>${ic('seta')}Um link para cada lugar (${n(lugar.length)})</summary><p class="nota">É o mesmo formulário. Cada link marca de onde a pessoa veio.</p><div class="lado">${elos(lugar)}</div></details>` : ''}<p class="nota"><a href="${ir('links')}">Ver todos os links da PSAI</a></p>`];
 }
 // Também usado na Visão gerencial, na aba do anti-curioso.
-export function geral(l, f, lAntes, filtro = 'origem') {
+export function geral(l, f, lAntes, { filtro = 'origem', extra } = {}) {
   const per = periodo(), N = numeros(l), A = lAntes ? numeros(lAntes) : null, tem = A?.abriram > 0;
   const dias = diasDe(per, l.map((x) => x.dia)), serie = (q) => dias.soma(l.filter(q).map((x) => [x.dia]));
-  const telas = f.ver?.telas || [];
+  const telas = f.ver?.telas || [], origens = conta(l, (x) => x.origem);
   const passos = [{ t: 'Abriram o formulário', v: l.length }, ...telas.slice(1).map((t, i) => ({ t: `Chegaram em "${t.titulo}"`, v: l.filter((x) => x.nivel >= i + 1).length })), { t: 'Concluíram', v: N.concluiu }];
   const parou = conta(l.filter((x) => !['concluiu', 'fora', 'agora'].includes(x.sit)), (x) => x.parou);
   return html`${kpis([
     { r: 'Abriram', v: n(N.abriram), d: tem && delta(N.abriram, A.abriram), s: 'visitas ao formulário', linha: serie(() => true) },
     { r: 'Começaram', v: pt(pct(N.comecou, N.abriram)), d: tem && delta(pct(N.comecou, N.abriram), pct(A.comecou, A.abriram), { pontos: 1 }), s: `${n(N.comecou)} de ${n(N.abriram)} responderam algo` },
     { r: 'Deixaram WhatsApp', v: n(N.deixou), d: tem && delta(N.deixou, A.deixou), s: `${pt(pct(N.deixou, N.abriram))} de quem abriu` },
-    { r: 'Concluíram', v: n(N.concluiu), d: tem && delta(N.concluiu, A.concluiu), s: `${pt(pct(N.concluiu, N.abriram))} de quem abriu`, linha: serie((x) => x.sit === 'concluiu') },
-    { r: 'Tempo para concluir', v: dur(N.tempo), s: 'mediana, do abrir ao enviar' }, { r: 'Fora do perfil', v: n(N.fora), s: 'equipe de 1 ou mais de 80' },
-    { r: 'Leads quentes', v: n(N.quente), s: 'pela nota do formulário' }, { r: 'Com reunião', v: n(N.reuniao), s: 'leads com diagnóstico marcado ou feito' }])}
-  <div class="duas">${leitura(l, f, N)}${cartao('Funil do período', funil(passos), { sub: f.nome })}</div>
-  ${cartao('Dia a dia', colunas(dias.l, [{ t: 'Concluíram', cor: 's3', v: serie((x) => x.sit === 'concluiu') }, { t: 'Deixaram WhatsApp e pararam', cor: 's5', v: serie((x) => x.sit !== 'concluiu' && x.deixou) }, { t: 'Saíram antes do WhatsApp', cor: 's1', v: serie((x) => x.sit !== 'concluiu' && !x.deixou) }]), { sub: dias.semanal ? 'por semana' : 'por dia' })}
-  <div class="tres">${cartao('Onde param', barras(parou, { cor: 's5', vazioT: 'Ninguém parou no meio.' }), { sub: 'última página vista' })}${cartao('De onde vieram', barras(conta(l, (x) => x.origem), { acao: filtro }), { sub: 'clique para filtrar' })}${cartao('Aparelho', rosca(conta(l, (x) => x.dispositivo)))}</div>
-  <div class="duas inv">${cartao('Dia e hora em que abrem', calor(l.map((x) => [x.dia, horaNum(x.inicio)])), { sub: 'horário de Brasília' })}${cartao('Situação', rosca(conta(l, (x) => SITUACOES[x.sit])))}</div>`;
+    { r: 'Concluíram', v: n(N.concluiu), d: tem && delta(N.concluiu, A.concluiu), s: `${pt(pct(N.concluiu, N.abriram))} de quem abriu`, linha: serie((x) => x.sit === 'concluiu') }])}
+  <div class="duas">${leitura(l, f, N)}${cartao('Caminho até o envio', funil(passos), { sub: f.nome })}</div>
+  ${dobras([
+    ['parou', 'Onde as pessoas param', parou[0] ? `${n(parou[0][1])} em "${parou[0][0]}"` : 'ninguém parou no meio', barras(parou, { cor: 's5', vazioT: 'Ninguém parou no meio.' })],
+    ['dias', 'Dia a dia', plural(l.length, 'visita no período', 'visitas no período'), colunas(dias.l, [{ t: 'Concluíram', cor: 's3', v: serie((x) => x.sit === 'concluiu') }, { t: 'Deixaram WhatsApp e pararam', cor: 's5', v: serie((x) => x.sit !== 'concluiu' && x.deixou) }, { t: 'Saíram antes do WhatsApp', cor: 's1', v: serie((x) => x.sit !== 'concluiu' && !x.deixou) }])],
+    ['origem', 'De onde vieram e por qual aparelho', origens[0] ? `mais de ${origens[0][0]}` : 'sem visitas', html`<div class="duas iguais">${cartao('Origem', barras(origens, { acao: filtro }), { sub: 'clique para filtrar' })}${cartao('Aparelho', rosca(conta(l, (x) => x.dispositivo)))}</div>`],
+    ['hora', 'Dia e hora em que abrem', 'horário de Brasília', calor(l.map((x) => [x.dia, horaNum(x.inicio)]))],
+    ['mais', 'Situação, tempo e leads quentes', `${dur(N.tempo)} para concluir`, html`<div class="duas iguais">${cartao('Situação', rosca(conta(l, (x) => SITUACOES[x.sit])))}${kpis([
+      { r: 'Tempo para concluir', v: dur(N.tempo), s: 'mediana, do abrir ao enviar' }, { r: 'Fora do perfil', v: n(N.fora), s: 'equipe de 1 ou mais de 80' },
+    { r: 'Leads quentes', v: n(N.quente), s: 'pela nota do formulário' }, { r: 'Com reunião', v: n(N.reuniao), s: 'leads com diagnóstico marcado ou feito' }])}</div>`],
+    ...(extra || [])])}`;
 }
 // O gargalo é a página que mais passa da régua dela. A capa perde muita gente mesmo, então tem régua própria.
 function leitura(l, f, N) {
@@ -68,7 +74,7 @@ function leitura(l, f, N) {
   const ev = evasao(l, f).filter((e) => e.chegaram).map((e) => { const r = e.capa ? REGUA.capa : REGUA.pagina; return { ...e, r, peso: e.queda / r.bom }; }), p = ev.sort((a, b) => b.peso - a.peso)[0];
   if (!p) return cartao('Leitura do período', vazio('Todo mundo ainda está preenchendo.'));
   const tom = N.abriram < 30 || p.chegaram < 10 ? 'neutro' : !p.pararam || p.queda <= p.r.bom ? 'bom' : p.queda > p.r.limite ? 'ruim' : 'alerta';
-  return html`<section class="card hero"><div class="card-h"><span class="hero-r">Leitura do período · ${tom === 'bom' || tom === 'neutro' ? 'Maior perda' : 'Gargalo'}</span><span class="selo" data-tom="${tom}">${{ bom: 'Dentro da régua', alerta: 'Atenção', ruim: 'Perda forte', neutro: 'Ainda sem leitura' }[tom]}</span></div>
+  return html`<section class="card hero"><div class="card-h"><span class="hero-r">${tom === 'bom' || tom === 'neutro' ? 'Onde mais gente sai' : 'O ponto que precisa de atenção'}</span><span class="selo" data-tom="${tom}">${{ bom: 'Dentro da régua', alerta: 'Atenção', ruim: 'Perda forte', neutro: 'Ainda sem leitura' }[tom]}</span></div>
   <div class="hero-n"><strong>${pt(p.queda)}</strong><span>${p.pararam ? (p.capa ? 'saem na capa, sem responder' : `param em "${p.titulo}"`) : 'ninguém parou no meio'}</span></div>
   <div class="trilho g"><i style="width:${p.queda}%"></i></div>
   <p class="nota">De ${plural(p.chegaram, 'pessoa que chegou', 'pessoas que chegaram')} nessa página, ${n(p.pararam)} ${p.pararam === 1 ? 'parou' : 'pararam'} nela. ${p.capa ? `Na capa, perder até ${REGUA.capa.limite}% é aceitável.` : `Depois da capa, o alerta é acima de ${REGUA.pagina.bom}%.`}${tom === 'neutro' ? ' A base ainda é pequena: use como pista, não como regra.' : ''}</p>
@@ -78,9 +84,9 @@ function leitura(l, f, N) {
 const cols = [
   { k: 'inicio', t: 'Quando', v: (x) => x.inicio, c: (x) => quando(x.inicio), padrao: 'desc' },
   { k: 'nome', t: 'Nome', v: (x) => x.nome, c: (x) => html`<b>${x.nome || 'Sem identificação'}</b>` }, { k: 'sit', t: 'Situação', v: (x) => SITUACOES[x.sit], c: (x) => selo(SITUACOES[x.sit], x.sit) },
-  { k: 'parou', t: 'Última página', v: (x) => x.nivel, c: (x) => (x.sit === 'concluiu' ? 'Enviou' : x.parou) }, { k: 'rotina', t: 'Rotina que mais pesa', v: (x) => x.dados.rotina || x.dados.rotina_descricao, c: (x) => x.dados.rotina || x.dados.rotina_descricao || TRACO, larga: 1 },
-  { k: 'equipe', t: 'Equipe', v: (x) => x.dados.equipe }, { k: 'prazo', t: 'Prazo', v: (x) => x.dados.prazo }, { k: 'pontos', t: 'Nota', num: 1, v: (x) => x.pontos, c: (x) => (x.faixa ? html`${n(x.pontos)} ${selo(FAIXAS[x.faixa] || x.faixa, x.faixa)}` : n(x.pontos)) },
-  { k: 'origem', t: 'Origem', v: (x) => x.origem }, { k: 'min', t: 'Tempo', num: 1, v: (x) => x.min, c: (x) => dur(x.min) }, { k: 'reuniao', t: 'Reunião', v: (x) => x.reuniao?.inicio, c: (x) => (x.reuniao ? quando(x.reuniao.inicio) : TRACO) },
+  { k: 'parou', t: 'Última página', v: (x) => x.nivel, c: (x) => (x.sit === 'concluiu' ? 'Enviou' : x.parou) }, { k: 'rotina', t: 'Rotina que mais pesa', v: (x) => x.dados.rotina || x.dados.rotina_descricao, c: (x) => x.dados.rotina || x.dados.rotina_descricao || TRACO, larga: 1, extra: 1 },
+  { k: 'equipe', t: 'Equipe', extra: 1, v: (x) => x.dados.equipe }, { k: 'prazo', t: 'Prazo', extra: 1, v: (x) => x.dados.prazo }, { k: 'pontos', t: 'Nota', num: 1, v: (x) => x.pontos, c: (x) => (x.faixa ? html`${n(x.pontos)} ${selo(FAIXAS[x.faixa] || x.faixa, x.faixa)}` : n(x.pontos)) },
+  { k: 'origem', t: 'Origem', extra: 1, v: (x) => x.origem }, { k: 'min', t: 'Tempo', num: 1, extra: 1, v: (x) => x.min, c: (x) => dur(x.min) }, { k: 'reuniao', t: 'Reunião', v: (x) => x.reuniao?.inicio, c: (x) => (x.reuniao ? quando(x.reuniao.inicio) : TRACO) },
 ];
 const tabela = (l) => html`<section class="card"><div class="card-h"><h2>${plural(l.length, 'preenchimento', 'preenchimentos')}</h2><button type="button" class="bt2" data-acao="csv">Baixar planilha</button></div>${tabelaH('fichas', cols, l, est.tabs?.fichas || {}, { abre: (x) => ['ficha', x.id] })}</section>`;
 

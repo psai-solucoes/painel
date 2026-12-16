@@ -7,10 +7,10 @@ export const ATALHOS = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', 'Últimos 7
 const AGENDA = [['tudo', 'Todas as datas'], ['prox', 'Daqui para a frente'], ['hoje', 'Hoje'], ['7d', 'Próximos 7 dias'], ['mes', 'Este mês'], ['ja', 'Já passaram']];
 export const naAgenda = () => est.tela === 'agenda';
 export const chaves = () => (naAgenda() ? ['pa', 'pade', 'paate'] : ['p', 'de', 'ate']);
-export const est = { tela: 'formularios', aba: '', q: new URLSearchParams() };
+export const est = { tela: 'inicio', aba: '', q: new URLSearchParams() };
 export function lerEndereco() {
   const [c, q] = location.hash.replace(/^#\/?/, '').split('?'); const [tela, aba] = c.split('/');
-  est.tela = tela || 'formularios'; est.aba = aba || ''; est.q = new URLSearchParams(q || '');
+  est.tela = tela || 'inicio'; est.aba = aba || ''; est.q = new URLSearchParams(q || '');
 }
 const monta = (tela, aba, q) => { const s = q.toString(); return `#/${tela}${aba ? '/' + aba : ''}${s ? '?' + s : ''}`; };
 export const aqui = (aba, muda = {}) => { const q = new URLSearchParams(est.q); for (const [k, v] of Object.entries(muda)) v == null ? q.delete(k) : q.set(k, v); return monta(est.tela, aba ?? est.aba, q); };
@@ -52,24 +52,27 @@ export const passa = (x, facetas, menos) => facetas.every((f) => { if (f.k === m
 export const comTestes = () => est.q.get('testes') === '1';
 export const ativos = (facetas) => facetas.reduce((a, f) => a + escolha(f.k).length, 0);
 
+// Uma linha só: período, busca e um botão de filtros. O que está ligado aparece logo abaixo e sai com um toque.
 export function barra(facetas, { antes = '', busca = 'Buscar', semPeriodo, semTestes } = {}) {
-  const p = periodo(), qt = ativos(facetas);
+  const p = periodo(), qt = ativos(facetas) + (comTestes() && !semTestes ? 1 : 0);
   return html`<div class="barra">
     ${antes}
     ${semPeriodo ? '' : html`<button type="button" class="per" data-acao="periodo" aria-haspopup="dialog">${ic('cal')}<b>${p.rot}</b><span>${rotDatas(p)}</span>${ic('seta')}</button>`}
     <label class="campo-b">${ic('busca')}<input type="search" id="q" placeholder="${busca}" value="${est.q.get('q') || ''}" autocomplete="off" spellcheck="false" aria-label="${busca}"></label>
-    <button type="button" class="bt2 so-cel" data-acao="mostrar-filtros" aria-expanded="false">${ic('filtro')}Filtros${qt ? ` (${qt})` : ''}</button>
-    <div class="facetas">${facetas.map((f) => { const s = escolha(f.k); return html`<button type="button" class="fac" data-acao="faceta" data-k="${f.k}" aria-haspopup="dialog" ${s.length ? bruto('data-on') : ''}>${f.t}${s.length ? html`: <b>${s.length === 1 ? (f.r?.(s[0]) ?? s[0]) : `${n(s.length)} escolhidos`}</b>` : ''}${ic('seta')}</button>`; })}
-    ${semTestes ? '' : html`<label class="chave"><input type="checkbox" data-muda="testes" ${comTestes() ? bruto('checked') : ''}><i></i>Mostrar testes</label>`}
-    ${qt || est.q.get('q') ? html`<button type="button" class="limpa" data-acao="limpar">Limpar filtros</button>` : ''}</div>
-  </div>`;
+    ${facetas.length ? html`<button type="button" class="bt2 bt-f" data-acao="filtros" aria-haspopup="dialog" ${qt ? bruto('data-on') : ''}>${ic('filtro')}Filtros${qt ? html`<b>${n(qt)}</b>` : ''}</button>` : ''}
+  </div>${qt ? html`<div class="fichas" aria-label="Filtros ligados">${facetas.flatMap((f) => escolha(f.k).map((v) => html`<button type="button" data-acao="tirar" data-f="${f.k}" data-v="${v}" aria-label="Tirar o filtro ${f.t}: ${f.r?.(v) ?? v}"><small>${f.t}</small><b>${f.r?.(v) ?? v}</b>${ic('x')}</button>`))}${comTestes() && !semTestes ? html`<button type="button" data-acao="tirar" data-f="testes" data-v="1" aria-label="Esconder os testes"><b>Mostrando testes</b>${ic('x')}</button>` : ''}<button type="button" class="limpa" data-acao="limpar">Limpar tudo</button></div>` : ''}`;
 }
 export function menuPeriodo() {
   const p = periodo(), ag = naAgenda(), max = ag ? '' : bruto(`max="${hoje()}"`), fim = p.ate || (ag ? somaDias(hoje(), 30) : hoje());
   return html`<div class="m-per"><div class="m-at">${(ag ? AGENDA : ATALHOS).map(([k, t]) => html`<button type="button" data-acao="atalho" data-k="${k}" aria-pressed="${k === p.k}">${t}</button>`)}</div>
   <form class="m-liv" data-form="livre"><b>Escolher datas</b><label>De<input type="date" name="de" required ${max} value="${p.de || somaDias(fim, -29)}"></label><label>Até<input type="date" name="ate" required ${max} value="${fim}"></label><button class="bt">Aplicar</button></form></div>`;
 }
-export function menuFaceta(f, ops) {
-  const s = escolha(f.k); const tudo = [...ops, ...s.filter((v) => !ops.some((o) => o[0] === v)).map((v) => [v, 0])];
-  return html`<div class="m-fac"><b>${f.t}</b>${tudo.length > 9 ? html`<input type="search" data-acha placeholder="Procurar" aria-label="Procurar em ${f.t}">` : ''}<div class="m-lis">${tudo.length ? tudo.map(([v, q]) => html`<label><input type="checkbox" data-muda="faceta" data-k="${f.k}" value="${v}" ${s.includes(v) ? bruto('checked') : ''}><i>${ic('ok')}</i><span>${f.r?.(v) ?? v}</span><em>${n(q)}</em></label>`) : html`<p>Nada para filtrar neste período.</p>`}</div></div>`;
+// Todos os filtros da tela num painel só, um grupo aberto por vez.
+export function menuFiltros(grupos, { aberto, total, semTestes } = {}) {
+  return html`<div class="m-fil"><header><h2>Filtros</h2><button type="button" class="ico-bt" data-acao="fechar-filtros" aria-label="Fechar os filtros">${ic('x')}</button></header>
+  <div class="m-gs">${grupos.map(([f, ops]) => { const s = escolha(f.k), tudo = [...ops, ...s.filter((v) => !ops.some((o) => o[0] === v)).map((v) => [v, 0])];
+    return html`<details name="grupo" data-g="${f.k}" ${f.k === aberto ? bruto('open') : ''}><summary><b>${f.t}</b><span ${s.length ? bruto('data-on') : ''}>${!s.length ? 'Todos' : s.length === 1 ? (f.r?.(s[0]) ?? s[0]) : `${n(s.length)} escolhidos`}</span>${ic('seta')}</summary>
+    <div class="m-fac">${tudo.length > 9 ? html`<input type="search" data-acha placeholder="Procurar" aria-label="Procurar em ${f.t}">` : ''}<div class="m-lis">${tudo.length ? tudo.map(([v, q]) => html`<label><input type="checkbox" data-muda="faceta" data-k="${f.k}" value="${v}" ${s.includes(v) ? bruto('checked') : ''}><i>${ic('ok')}</i><span>${f.r?.(v) ?? v}</span><em>${n(q)}</em></label>`) : html`<p>Nada para filtrar neste período.</p>`}</div></div></details>`; })}
+  ${semTestes ? '' : html`<label class="chave"><input type="checkbox" data-muda="testes" ${comTestes() ? bruto('checked') : ''}><i></i>Mostrar cadastros de teste</label>`}</div>
+  <footer><button type="button" class="bt2" data-acao="limpar">Limpar</button><button type="button" class="bt" data-acao="fechar-filtros">Ver ${n(total)} ${total === 1 ? 'resultado' : 'resultados'}</button></footer></div>`;
 }

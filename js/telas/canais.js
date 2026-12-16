@@ -1,7 +1,7 @@
 // Canais: por qual método cada lead foi alcançado, quantos por dia e quanto cada canal converte.
 import { D } from '../dados.js';
 import { html, n, pct, pt, brl, dur, dm, semana, conta, mediana, csv, plural, TRACO } from '../util.js';
-import { cabeca, kpis, cartao, barras, colunas, funil, tabelaH, delta, vazio } from '../pecas.js';
+import { cabeca, kpis, cartao, barras, colunas, funil, tabelaH, delta, vazio, dobras } from '../pecas.js';
 import { est, periodo, dentro, diasDe, passa, comTestes, ativos as filtrosAtivos } from '../filtros.js';
 import { ehLead, soma } from '../contas.js';
 
@@ -16,7 +16,7 @@ export const facetas = [
   { k: 'sdr', t: 'SDR', v: (x) => x.nomeSdr || 'Sem SDR' }, { k: 'fonte', t: 'Onde achamos', v: (x) => x.origemNome || 'Formulário PSAI' }, { k: 'campanha', t: 'Campanha', v: (x) => x.campanha || 'Sem campanha' },
 ];
 export const busca = 'Buscar lead, empresa ou código';
-export const topo = () => cabeca('Captação · Métodos', 'Canais', 'Cada lead conta uma vez, no canal e no dia do primeiro contato.');
+export const topo = () => cabeca('Canais', 'Por onde chegamos nas pessoas e qual caminho vira reunião.');
 const ok = (x) => comTestes() || !x.teste;
 const visitas = (per) => D.fichas.filter((x) => x.form?.tipo !== 'briefing' && !/^briefing/.test(x.slug) && ok(x) && dentro(per, x.dia));
 export const base = (per = periodo()) => [...D.leads.filter((l) => ok(l) && l.alcDia && dentro(per, l.alcDia)), ...visitas(per)];
@@ -26,8 +26,8 @@ const num = (k, t) => ({ k, t, num: 1, v: (x) => x[k], c: (x) => n(x[k]) });
 const taxa = (k, t, a, b) => ({ k, t, num: 1, v: (x) => pct(x[a], x[b]), c: (x) => pt(pct(x[a], x[b])) });
 const reais = (k, t) => ({ k, t, num: 1, v: (x) => x[k] || null, c: (x) => (x[k] ? brl(x[k]) : TRACO) });
 const soDe = (x) => ({ ...x, vis: x.visitas || null });
-const cols = (rot, resumo) => [{ k: 'nome', t: rot, v: (x) => x.nome, c: (x) => html`<b>${x.nome}</b>${x.sub ? html`<small class="abaixo">${x.sub}</small>` : ''}` }, { ...num('leads', 'Alcançados'), padrao: 'desc' }, num('falou', 'Conversaram'), taxa('tf', '% conversa', 'falou', 'leads'), num('diag', 'Marcados'), taxa('td', '% marca', 'diag', 'leads'), num('feitos', 'Feitos'), num('venda', 'Vendas'),
-  ...(resumo ? [] : [num('perdido', 'Perdidos'), { k: 'levou', t: 'Responde em', num: 1, v: (x) => x.levou, c: (x) => dur(x.levou) }, { ...num('vis', 'Visitas'), c: (x) => (x.vis ? n(x.vis) : TRACO) }, reais('gasto', 'Gasto'), reais('cpl', 'Custo/lead'), reais('cpd', 'Custo/marcado')])];
+const cols = (rot, resumo) => [{ k: 'nome', t: rot, v: (x) => x.nome, c: (x) => html`<b>${x.nome}</b>${x.sub ? html`<small class="abaixo">${x.sub}</small>` : ''}` }, { ...num('leads', 'Alcançados'), padrao: 'desc' }, num('falou', 'Conversaram'), taxa('tf', '% conversa', 'falou', 'leads'), num('diag', 'Marcados'), taxa('td', '% marca', 'diag', 'leads'), { ...num('feitos', 'Feitos'), extra: !resumo }, num('venda', 'Vendas'),
+  ...(resumo ? [] : [num('perdido', 'Perdidos'), { k: 'levou', t: 'Responde em', num: 1, v: (x) => x.levou, c: (x) => dur(x.levou) }, { ...num('vis', 'Visitas'), c: (x) => (x.vis ? n(x.vis) : TRACO) }, reais('gasto', 'Gasto'), reais('cpl', 'Custo/lead'), reais('cpd', 'Custo/marcado')].map((c) => ({ ...c, extra: 1 })))];
 const monta = (xs, inv, f) => [...new Set([...xs.map(f), ...inv.map(f)])].map((k) => { const d = xs.filter((x) => f(x) === k), l = d.filter(ehLead); return soDe({ nome: k, ...soma(d, inv.filter((i) => f(i) === k)), levou: mediana(l.map((x) => x.t.lead_levou_min)), sub: (d[0] || {}).pago || /^Anúncios/.test(k) ? (d.some(ehLead) ? PAGO : `${PAGO} · ainda sem leads`) : d.length ? `${ORG} · ${[...new Set(d.map((x) => quem(x).toLowerCase()))].join(' e ')}` : `${ORG} · ainda sem leads` }); });
 
 let ultimo = null;
@@ -42,19 +42,17 @@ export function corpo(xs) {
   const series = GRUPOS.map((g) => ({ t: g, cor: corDe(g), v: dias.soma(l.filter((x) => grupo(x) === g).map((x) => [x.alcDia])) })).filter((s) => s.v.some(Boolean));
   const cs = cols('Canal'); ultimo = { cs, ls };
   return html`${kpis([
-    { r: 'Leads alcançados', v: n(l.length), d: delta(l.length, al?.length), s: `mais ${n(fila)} na fila, sem contato`, linha: porDia },
-    { r: 'Por dia', v: ativos ? n(l.length / ativos) : TRACO, s: `média de ${plural(ativos, 'dia com contato', 'dias com contato')}` },
+    { r: 'Leads alcançados', v: n(l.length), d: delta(l.length, al?.length), s: ativos ? `média de ${n(l.length / ativos)} por dia` : `${n(fila)} na fila`, linha: porDia },
     { r: 'Conversaram', v: pt(pct(N.falou, N.leads)), s: `${n(N.falou)} de ${n(N.leads)} alcançados` },
     { r: 'Marcaram diagnóstico', v: pt(pct(N.diag, N.leads)), s: `${n(N.diag)} de ${n(N.leads)} alcançados` },
-    { r: 'Orgânico', v: n(org.length), s: `${pt(pct(org.length, l.length))} dos alcançados` },
-    { r: 'Tráfego pago', v: n(pg.length), s: N.gasto ? `${brl(N.gasto)} investidos` : 'nenhum gasto registrado' },
-    { r: 'Canal que mais marca', v: melhor?.nome || TRACO, s: melhor ? `${pt(pct(melhor.diag, melhor.leads))} dos alcançados marcam` : 'pouca base: precisa de 20 leads no canal' },
     { r: 'Vendas', v: n(N.venda), s: plural(N.feitos, 'diagnóstico feito', 'diagnósticos feitos') }])}
-  ${cartao('Leads alcançados por dia', colunas(dias.l, series), { sub: dias.semanal ? 'por semana' : 'por dia e canal', nota: 'Alcançado é quem recebeu a nossa primeira mensagem ou deixou o contato no formulário. Passe o mouse na coluna para ver os números.' })}
-  <div class="duas iguais">${jornada(ORG, org, 'Nenhum lead orgânico com esses filtros.', 'Conversa dos SDRs, bio, direct, site e e-mail.')}${jornada(PAGO, pg, 'Nenhum lead de anúncio neste período.', 'Entra sozinho quando uma campanha nossa estiver no ar.')}</div>
-  ${cartao('Conversão por canal', tabelaH('canais', cs, ls, est.tabs?.canais || {}, { total: ls.length > 1 ? soDe({ nome: 'Total', ...N, levou: mediana(l.map((x) => x.t.lead_levou_min)) }) : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: 'Conversaram são os leads que responderam de verdade; resposta automática não conta. Visitas são aberturas do formulário. Canal com poucos leads ainda não serve para comparar.' })}
-  ${diario(l, per)}
-  <div class="duas iguais">${mensagens(per)}${cartao('Onde achamos o lead', tabelaH('fontes', cols('Fonte', true).filter((c) => c.k !== 'venda'), monta(l, [], (x) => x.origemNome).map((x) => ({ ...x, sub: null })), est.tabs?.fontes || {}, {}), { nota: 'O lugar em que o lead foi encontrado antes do contato.' })}</div>`;
+  ${cartao('Leads alcançados por dia', colunas(dias.l, series), { sub: dias.semanal ? 'por semana' : 'por dia e canal', nota: `Alcançado é quem recebeu a nossa primeira mensagem ou deixou o contato no formulário. Mais ${n(fila)} estão na fila, sem contato.` })}
+  ${cartao('Qual canal funciona melhor', tabelaH('canais', cs, ls, est.tabs?.canais || {}, { total: ls.length > 1 ? soDe({ nome: 'Total', ...N, levou: mediana(l.map((x) => x.t.lead_levou_min)) }) : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: `${melhor ? `Quem mais marca hoje: ${melhor.nome}, ${pt(pct(melhor.diag, melhor.leads))} dos alcançados. ` : ''}Resposta automática não conta como conversa. Canal com menos de 20 leads ainda não serve para comparar.` })}
+  ${dobras([
+    ['tipo', 'Orgânico e tráfego pago', `${n(org.length)} orgânicos, ${n(pg.length)} de anúncio`, html`<div class="duas iguais">${jornada(ORG, org, 'Nenhum lead orgânico com esses filtros.', 'Conversa dos SDRs, bio, direct, site e e-mail.')}${jornada(PAGO, pg, 'Nenhum lead de anúncio neste período.', 'Entra sozinho quando uma campanha nossa estiver no ar.')}</div>`],
+    ['dias', 'Dia a dia por canal', plural(ativos, 'dia com contato', 'dias com contato'), diario(l, per)],
+    ['msgs', 'Mensagens enviadas e respostas', 'por canal', mensagens(per)],
+    ['fontes', 'Onde achamos cada lead', 'antes do contato', cartao('Onde achamos o lead', tabelaH('fontes', cols('Fonte', true).filter((c) => c.k !== 'venda'), monta(l, [], (x) => x.origemNome).map((x) => ({ ...x, sub: null })), est.tabs?.fontes || {}, {}), { nota: 'O lugar em que o lead foi encontrado antes do contato.' })]])}`;
 }
 function jornada(t, l, nada, sub) {
   const c = (k) => l.filter((x) => x.nivel >= k).length;

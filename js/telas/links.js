@@ -6,7 +6,7 @@ import { cabeca, cartao, elos, vazio } from '../pecas.js';
 export const semPeriodo = true, semTestes = true, semLeads = true;
 export const facetas = [{ k: 'grupo', t: 'Grupo', v: (x) => x.grupo }, { k: 'uso', t: 'Uso', v: (x) => (x.interno ? 'Só a equipe' : 'Pode mandar para fora'), ordem: ['Pode mandar para fora', 'Só a equipe'] }];
 export const busca = 'Buscar link';
-export const topo = () => cabeca('Operação · Endereços', 'Links', 'Clique em Copiar e cole onde precisar.');
+export const topo = () => cabeca('Links', 'Todos os endereços da PSAI. Clique em Copiar e cole onde precisar.');
 export const base = () => D.links;
 const NOTAS = { 'Antes de contratar, por lugar': 'É o mesmo formulário. Cada link marca de onde a pessoa veio, e é assim que a tela Canais conta certo. Use sempre o do lugar em que vai colar.', Ferramentas: 'Só para os sócios. A maioria pede login.' };
 export function corpo(l) {

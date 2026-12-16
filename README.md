@@ -1,6 +1,6 @@
 # Painel PSAI
 
-Painel interno dos sócios, só de leitura: formulários, canais, CRM de leads, agendamentos, visão gerencial das campanhas, automações e links.
+Painel interno dos sócios, só de leitura: início com o que precisa de atenção, formulários, canais, CRM de leads, agendamentos, visão gerencial das campanhas, automações e links.
 
 - Página estática, sem etapa de montagem: o que está na branch `main` é o que vai ao ar.
 - A entrada é conferida pelo Supabase. Sem entrar, o banco não devolve nenhum dado.
@@ -15,4 +15,4 @@ Painel interno dos sócios, só de leitura: formulários, canais, CRM de leads, 
 | `js/dados.js` | carrega e prepara os dados |
 | `js/contas.js` | contas de conversão, evasão e custo |
 | `js/filtros.js` | períodos, filtros e endereço da tela |
-| `js/telas/` | uma tela por arquivo |
+| `js/telas/` | uma tela por arquivo. Cada uma mostra o essencial e guarda o resto em "Ver mais detalhes" |

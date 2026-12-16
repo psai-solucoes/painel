@@ -1,7 +1,9 @@
 // Peças visuais usadas em todas as telas: ícones, números, barras, colunas, tabelas e filtros.
+import { est } from './filtros.js';
 import { html, bruto as _b, n, pt, pct, dm, semana, TRACO, semAcento, conta, link } from './util.js';
 
 const I = {
+  casa: '<path d="M4.5 11 12 4.500 19.500 11v7a1.800 1.800 0 0 1-1.800 1.800H6.300A1.800 1.800 0 0 1 4.500 18v-7Z"/><path d="M10 19.500v-5h4v5"/>',
   form: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>', crm: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5M15.5 5.200a3 3 0 0 1 0 5.600M17 14.200c2 .6 3.2 2.2 3.5 4.8"/>',
   camp: '<path d="M4 10v4h3l7 4V6l-7 4H4ZM17.5 9.500a3.5 3.5 0 0 1 0 5"/>', quadro: '<rect x="4" y="4.5" width="4.5" height="15" rx="1.5"/><rect x="10" y="4.5" width="4.5" height="10" rx="1.5"/><rect x="16" y="4.5" width="4.5" height="12.5" rx="1.5"/>',
   lista: '<path d="M4 7h16M4 12h16M4 17h16"/>', graf: '<path d="M5 19V11M10 19V5M15 19v-6M20 19V9"/>', busca: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
@@ -16,7 +18,8 @@ const I = {
 export const ic = (k) => _b(`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] || ''}</svg>`);
 export const LOGO = _b('<svg class="logo" viewBox="0 0 214 62" preserveAspectRatio="xMinYMid slice" role="img" aria-label="PSAI"><defs><linearGradient id="marca" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1fa8e8"/><stop offset=".5" stop-color="#2f5bff"/><stop offset="1" stop-color="#7a45f0"/></linearGradient></defs><rect class="l1" y="41" width="16.5" height="20" rx="3.8"/><rect class="l2" x="20" y="28" width="16.5" height="33" rx="3.8"/><rect class="l3" x="40" y="14.5" width="16.5" height="46.5" rx="3.8"/><circle class="l3 lb" cx="48.3" cy="5.8" r="5.7"/><text x="70" y="58.5">PSAI</text></svg>');
 
-export const cabeca = (sobre, titulo, dir) => html`<header class="cab"><div><p class="sobre">${sobre}</p><h1>${titulo}</h1></div><p class="cab-d">${dir}</p></header>`;
+// Título e, embaixo, a pergunta que a tela responde.
+export const cabeca = (titulo, explica, dir) => html`<header class="cab"><div><h1>${titulo}</h1><p class="sobre">${explica}</p></div>${dir ? html`<div class="cab-d">${dir}</div>` : ''}</header>`;
 export const abas = (lista, ativa, rotulo) => html`<nav class="abas" aria-label="${rotulo}">${lista.map(([k, t, u]) => html`<a href="${u}" ${k === ativa ? _b('aria-current="page"') : ''}>${t}</a>`)}</nav>`;
 export const segmento = (lista, ativa, rotulo) => html`<nav class="seg" aria-label="${rotulo}">${lista.map(([k, t, u, i]) => html`<a href="${u}" ${k === ativa ? _b('aria-current="page"') : ''}>${ic(i)}${t}</a>`)}</nav>`;
 
@@ -26,7 +29,7 @@ export function delta(a, b, { inverso, pontos } = {}) {
   const v = pontos ? a - b : ((a - b) / b) * 100; if (Math.abs(v) < 0.5) return html`<span class="delta" data-tom="neutro">igual ao período anterior</span>`;
   return html`<span class="delta" data-tom="${(v > 0) !== !!inverso ? 'bom' : 'ruim'}">${v > 0 ? '↑' : '↓'} ${n(Math.abs(v))}${pontos ? ' p.p.' : '%'} que antes</span>`;
 }
-export const kpis = (l) => html`<section class="kpis" aria-label="Números do período">${l.filter(Boolean).map((k) => html`<div class="kpi"><span class="kpi-r">${k.r}</span><strong class="kpi-v">${k.v}</strong>${k.d || ''}<span class="kpi-s">${k.s}</span>${k.linha ? faisca(k.linha) : ''}</div>`)}</section>`;
+export const kpis = (l) => html`<section class="kpis" aria-label="Números do período">${l.filter(Boolean).map((k) => { const c = html`<span class="kpi-r">${k.r}</span><strong class="kpi-v">${k.v}</strong>${k.d || ''}<span class="kpi-s">${k.s}</span>${k.linha ? faisca(k.linha) : ''}`; return k.u ? html`<a class="kpi" href="${k.u}">${c}</a>` : html`<div class="kpi">${c}</div>`; })}</section>`;
 function faisca(v) {
   const m = Math.max(...v, 1); if (v.length < 3 || !v.some(Boolean)) return '';
   const p = v.map((y, i) => `${((i / (v.length - 1)) * 100).toFixed(1)} ${(28 - (y / m) * 25).toFixed(1)}`);
@@ -35,11 +38,13 @@ function faisca(v) {
 export const cartao = (titulo, corpo, { sub, classe = '', nota } = {}) => html`<section class="card ${classe}"><div class="card-h"><h2>${titulo}</h2>${sub ? html`<span class="sub">${sub}</span>` : ''}</div>${corpo}${nota ? html`<p class="nota">${nota}</p>` : ''}</section>`;
 // Lista de endereços com copiar e abrir. O WhatsApp não mostra o endereço, só os botões.
 export const elos = (l) => html`<ul class="elos">${l.map((x) => { const u = link(x.url); return u ? html`<li><div><b>${x.nome}</b>${x.nota ? html`<small>${x.nota}</small>` : ''}${x.oculta_url ? '' : html`<code>${x.url.replace(/^https?:\/\/(www\.)?/, '')}</code>`}</div><span><button type="button" class="bt2" data-acao="copiar" data-v="${x.url}" aria-label="Copiar o link ${x.nome}">${ic('copia')}Copiar</button><a class="ico-bt" href="${u}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${x.nome}" title="Abrir">${ic('fora')}</a></span></li>` : ''; })}</ul>`;
+// Detalhes fechados: cada linha mostra o título e um resumo; o conteúdo abre no lugar. itens: [id, título, resumo, corpo]
+export const dobras = (itens, { titulo = 'Ver mais detalhes', aberta } = {}) => { const l = itens.filter(Boolean); return l.length ? html`<section class="dobras"><h2>${titulo}</h2>${l.map(([id, t, r, c]) => { const k = `${est.tela}-${est.aba}-${id}`; return html`<details data-dobra="${k}" ${est.abertos?.[k] ?? aberta === id ? _b('open') : ''}><summary><b>${t}</b><span>${r || ''}</span>${ic('seta')}</summary><div class="dobra-c">${c}</div></details>`; })}</section>` : ''; };
 export const vazio = (t, s) => html`<div class="vazio"><b>${t}</b>${s ? html`<p>${s}</p>` : ''}</div>`;
 
 export function funil(passos) {
   const m = Math.max(passos[0]?.v || 0, 1);
-  return html`<ol class="funil">${passos.map((p, i) => html`<li><div class="funil-t"><span>${p.t}</span><b>${n(p.v)}</b></div><div class="trilho"><i style="width:${(p.v / m) * 100}%;opacity:${0.42 + 0.58 * ((i + 1) / passos.length)}"></i></div>${i ? html`<small>↓ ${pt(pct(p.v, passos[i - 1].v))} ${p.s || 'do passo anterior'}</small>` : ''}</li>`)}</ol>`;
+  return html`<ol class="funil">${passos.map((p, i) => html`<li><div class="funil-t"><span>${p.t}</span><b>${n(p.v)}</b>${i && passos[i - 1].v ? html`<em>${pt(pct(p.v, passos[i - 1].v))} ${p.s || 'do passo anterior'}</em>` : ''}</div><div class="trilho"><i style="width:${(p.v / m) * 100}%;opacity:${0.42 + 0.58 * ((i + 1) / passos.length)}"></i></div></li>`)}</ol>`;
 }
 export function barras(l, { total, cor, acao, vazioT = 'Sem dados no período.' } = {}) {
   if (!l.length) return vazio(vazioT);
@@ -74,7 +79,9 @@ export const selo = (t, k = t) => (t ? html`<span class="selo" data-tom="${TOM[k
 export const tomDe = (k) => TOM[k] || 'neutro';
 
 // Tabela com ordem por coluna e páginas. colunas: {k, t, v: valor para ordenar, c: célula, num, larga}
-export function tabelaH(id, cols, linhas, est, { abre, por = 25, total, vazioT } = {}) {
+// extra: coluna de detalhe, escondida até a pessoa pedir.
+export function tabelaH(id, todas, linhas, est, { abre, por = 25, total, vazioT } = {}) {
+  const extras = todas.filter((c) => c.extra).length, cols = est.tudo ? todas : todas.filter((c) => !c.extra);
   const o = cols.find((c) => c.k === est.ord) || cols.find((c) => c.padrao) || cols[0], desc = est.ord ? est.desc : o.padrao !== 'asc';
   const vs = new Map(linhas.map((l) => [l, o.v(l)]));
   const ord = [...linhas].sort((a, b) => { const x = vs.get(a), y = vs.get(b); if (x == null || x === '') return y == null || y === '' ? 0 : 1; if (y == null || y === '') return -1; const r = typeof x === 'string' ? x.localeCompare(y, 'pt-BR', { numeric: true }) : x - y; return desc ? -r : r; });
@@ -82,6 +89,7 @@ export function tabelaH(id, cols, linhas, est, { abre, por = 25, total, vazioT }
   if (!linhas.length) return vazio(vazioT || 'Nada encontrado com esses filtros.', 'Tente tirar um filtro ou aumentar o período.');
   return html`<div class="rola" tabindex="0" role="region" aria-label="Tabela"><table class="tab" data-tab="${id}"><thead><tr>${cols.map((c) => html`<th class="${c.num ? 'num' : ''}" ${c === o ? _b(`aria-sort="${desc ? 'descending' : 'ascending'}"`) : ''}><button type="button" data-acao="ordenar" data-tab="${id}" data-k="${c.k}">${c.t}</button></th>`)}</tr></thead>
   <tbody>${vis.map((l) => { const a = abre?.(l); return html`<tr ${a ? _b(`tabindex="0" data-acao="abrir" data-tipo="${a[0]}" data-id="${Number.isFinite(a[1]) ? a[1] : String(a[1]).replace(/[^\w-]/g, '')}"`) : ''}>${cols.map((c) => html`<td class="${c.num ? 'num' : ''} ${c.larga ? 'larga' : ''}">${c.c ? c.c(l) : (c.v(l) ?? TRACO)}</td>`)}</tr>`; })}</tbody>${total ? html`<tfoot><tr>${cols.map((c, i) => html`<td class="${c.num ? 'num' : ''}">${i ? (c.c ? c.c(total) : c.v(total)) : 'Σ Total'}</td>`)}</tr></tfoot>` : ''}</table></div>
+  ${extras ? html`<button type="button" class="bt2 m-col" data-acao="colunas" data-tab="${id}" aria-expanded="${!!est.tudo}">${est.tudo ? 'Mostrar só o essencial' : `Ver mais ${extras} colunas`}</button>` : ''}
   ${pags > 1 ? html`<div class="pags"><span>${n(p * por + 1)} a ${n(Math.min(ord.length, p * por + por))} de ${n(ord.length)}</span><button type="button" class="bt2" data-acao="pagina" data-tab="${id}" data-p="${p - 1}" ${p ? '' : _b('disabled')}>Anterior</button><button type="button" class="bt2" data-acao="pagina" data-tab="${id}" data-p="${p + 1}" ${p < pags - 1 ? '' : _b('disabled')}>Próxima</button></div>` : ''}`;
 }
 
