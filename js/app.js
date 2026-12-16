@@ -1,0 +1,155 @@
+import { entrar, sair, retomar, quandoSair, usuario } from './api.js';
+import { D, carregar, esquecer } from './dados.js';
+import { html, bruto, pinta, $, $$, hora, semAcento, quando, avisar, n } from './util.js';
+import { ic, MARCA, opcoes, combina, selo } from './pecas.js';
+import { est, lerEndereco, gravar, ir, periodo, passa, escolha, barra, menuPeriodo, menuFaceta, chaves } from './filtros.js';
+import * as formularios from './telas/formularios.js';
+import * as crm from './telas/crm.js';
+import * as gerencial from './telas/gerencial.js';
+import * as agenda from './telas/agenda.js';
+import * as ficha from './ficha.js';
+
+const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']] };
+const A_CADA = 5 * 6e4;
+const conteudo = $('#conteudo'), lateral = $('#lateral');
+let lendo = false, falhou = false;
+const tela = () => TELAS[est.tela][1];
+
+/* ── desenho ── */
+function menu() {
+  const item = (k, aba, t, i, ativo) => html`<a href="${ir(k, aba)}" ${ativo ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`;
+  const g = est.tela === 'gerencial' ? est.aba : null;
+  pinta(lateral, html`<div class="lat-m"><span class="lat-l">${MARCA}</span><span class="lat-n"><b>PSAI</b><small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
+  <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
+  <nav aria-label="Telas"><p>Captação</p>${item('formularios', '', 'Formulários', 'form', est.tela === 'formularios')}<p>Comercial</p>${item('crm', '', 'CRM de leads', 'crm', est.tela === 'crm')}${item('agenda', '', 'Agendamentos', 'cal', est.tela === 'agenda')}
+  <p>Tráfego</p>${item('gerencial', '', 'Visão gerencial', 'camp', g != null && !['criativos', 'anti-curioso'].includes(g))}${item('gerencial', 'criativos', 'Criativos', 'olho', g === 'criativos')}${item('gerencial', 'anti-curioso', 'Anti-curioso', 'filtro', g === 'anti-curioso')}</nav>
+  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button><div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="tema" aria-label="Trocar tema claro ou escuro">${ic(document.documentElement.dataset.tema === 'claro' ? 'lua' : 'sol')}</button><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`);
+}
+const sinc = () => (lendo ? 'Atualizando...' : falhou ? 'Sem conexão, tentar de novo' : D.em ? `Atualizado às ${hora(D.em)}` : 'Aguardando');
+const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc(); s.parentElement.dataset.gira = lendo; } };
+
+let linhasAgora = [];
+function filtrar() { const t = tela(); return t.base().filter((x) => passa(x, t.facetas)); }
+const facetasTela = () => (est.tela === 'gerencial' && est.aba === 'meta' ? [] : tela().facetas);
+function desenhar({ so } = {}) {
+  if (!D.pronto) return;
+  const t = tela();
+  if (so !== 'corpo') {
+    if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${TELAS[est.tela][0]} · Painel PSAI`; }
+    const ab = $('#barra .facetas')?.classList.contains('aberta'); pinta($('#topo'), t.topo());
+    pinta($('#barra'), barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca })); if (ab) $('#barra .facetas').classList.add('aberta');
+  } else pinta($('#topo'), t.topo());
+  linhasAgora = filtrar(); pinta($('#corpo'), t.corpo(linhasAgora));
+}
+function esqueleto() { pinta(conteudo, html`<div class="esq" aria-label="Carregando os dados"><i class="a"></i><i class="b"></i><div>${[1, 2, 3, 4, 5, 6, 7, 8].map(() => html`<i></i>`)}</div><i class="c"></i></div>`); }
+
+async function atualizar(quieto) {
+  if (lendo) return; lendo = true; marcaSinc(); if (!D.pronto) esqueleto();
+  try { await carregar(); falhou = false; lendo = false; if (!$('#menu').hidden) return marcaSinc(); const r = [scrollX, scrollY], q = $('.quadro'), qx = q ? [q.scrollLeft, ...$$('.col-l').map((c) => c.scrollTop)] : null; const foco = document.activeElement?.id === 'q'; desenhar({ so: foco ? 'corpo' : D.desenhou ? 'tudo' : undefined }); D.desenhou = true; if (qx && $('.quadro')) { $('.quadro').scrollLeft = qx[0]; $$('.col-l').forEach((c, i) => { c.scrollTop = qx[i + 1] || 0; }); } scrollTo(...r); if (!quieto) avisar('Dados atualizados'); }
+  catch (e) { lendo = false; if (e.message === 'sem sessão' || !usuario()) return; falhou = true; if (!D.pronto) pinta(conteudo, html`<div class="vazio alto"><b>Não deu para ler os dados.</b><p>${e.status === 403 ? 'Esta conta não tem acesso ao painel.' : 'Confira a internet e tente de novo.'}</p><button type="button" class="bt" data-acao="atualizar">Tentar de novo</button></div>`); else avisar('Sem conexão. Mostrando os últimos dados lidos.'); }
+  finally { lendo = false; marcaSinc(); }
+}
+
+/* ── entrada ── */
+const entrada = $('#entrada');
+function pedirEntrada(msg) {
+  for (const d of $$('dialog[open]')) if (d !== entrada) d.close();
+  fecharMenu(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
+  pinta(entrada, html`<form id="f-entrar" method="dialog"><span class="lat-l g">${MARCA}</span><h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
+  <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label><label>Senha<span class="senha"><input name="senha" type="password" autocomplete="current-password" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>
+  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button></form>`);
+  if (!entrada.open) entrada.showModal(); $('[name=usuario]', entrada).focus();
+}
+entrada.addEventListener('cancel', (e) => e.preventDefault());
+entrada.addEventListener('close', () => { if (document.body.dataset.fora) entrada.showModal(); });
+async function tentarEntrar(f) {
+  const b = $('button.bt', f), erro = $('.erro', f); if (b.disabled) return; b.disabled = true; b.textContent = 'Entrando...'; erro.textContent = '';
+  try { await entrar(f.usuario.value, f.senha.value, f.lembrar.checked); f.senha.value = ''; delete document.body.dataset.fora; entrada.close(); abrirPainel(); }
+  catch (e) { erro.textContent = e.status === 400 ? 'Usuário ou senha não conferem.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para entrar agora. Confira a internet.'; if (e.status === 400) f.senha.select(); b.disabled = false; b.textContent = 'Entrar'; }
+}
+quandoSair(() => pedirEntrada('Sua entrada venceu. Entre de novo.'));
+function abrirPainel() { rota(true); atualizar(true); }
+
+/* ── rotas ── */
+function rota(primeira) {
+  const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'formularios'; est.aba = ''; gravar(); }
+  if (est.aba && !TELAS[est.tela][3].includes(est.aba)) { est.aba = ''; gravar(); }
+  if (document.body.dataset.fora) return; if (antes !== est.tela) est.mais = {};
+  document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); menu(); desenhar(); if (!primeira) { scrollTo(0, 0); if (D.pronto) conteudo.focus({ preventScroll: true }); }
+}
+addEventListener('hashchange', () => rota());
+
+/* ── menu suspenso ── */
+const suspenso = document.createElement('div'); suspenso.id = 'menu'; suspenso.className = 'suspenso'; suspenso.hidden = true; suspenso.setAttribute('role', 'dialog'); document.body.append(suspenso); let dono = null;
+function abrirMenu(bt, corpo, rot) {
+  const sel = bt.dataset.k ? `[data-acao="faceta"][data-k="${bt.dataset.k}"]` : '[data-acao="periodo"]'; if (!suspenso.hidden && dono === sel) return fecharMenu(true);
+  dono = sel; pinta(suspenso, corpo); suspenso.setAttribute('aria-label', rot); suspenso.hidden = false; const r = bt.getBoundingClientRect(), w = suspenso.offsetWidth, h = suspenso.offsetHeight;
+  if (innerWidth > 640) { suspenso.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`; suspenso.style.top = `${r.bottom + 8 + h > innerHeight && r.top > h ? r.top - h - 8 : Math.max(12, Math.min(r.bottom + 8, innerHeight - h - 12))}px`; } else suspenso.removeAttribute('style');
+  (suspenso.querySelector('input,button') || suspenso).focus({ preventScroll: true });
+}
+function fecharMenu(volta) { if (suspenso.hidden) return; suspenso.hidden = true; if (volta) $(dono)?.focus(); }
+function contagem(k) { const t = tela(), f = t.facetas.find((x) => x.k === k); return [f, opcoes(t.base().filter((x) => passa(x, t.facetas, k)), f, f.ordem)]; }
+
+/* ── busca rápida ── */
+const paleta = $('#busca');
+function abrirBusca() { if (!D.pronto) return; pinta(paleta, html`<label>${ic('busca')}<input type="search" id="bq" placeholder="Nome, empresa, código ou telefone" autocomplete="off" aria-label="Buscar lead"><kbd>Esc</kbd></label><div id="br"></div>`); achar(''); if (!paleta.open) paleta.showModal(); $('#bq').focus(); }
+function achar(q) {
+  const ls = q.trim() ? D.leads.filter((l) => !l.teste && combina(l, q)) : [], ts = Object.entries(TELAS).filter(([, t]) => semAcento(t[0]).includes(semAcento(q.trim())));
+  pinta($('#br'), html`${ts.map(([k, t]) => html`<a href="${ir(k)}" data-acao="fechar-busca">${ic(t[2])}<span>${t[0]}</span><small>Abrir tela</small></a>`)}${ls.slice(0, 12).map((l) => html`<button type="button" data-acao="abrir" data-tipo="lead" data-id="${l.id}"><span class="cod">${l.codigo_lead}</span><span>${l.titulo}${l.nome_contato && l.nome_contato !== l.titulo ? html` <small>${l.nome_contato}</small>` : ''}</span>${selo(l.coluna)}</button>`)}${ls.length > 12 ? html`<p>Mais ${n(ls.length - 12)}. Escreva mais um pouco para afinar.</p>` : ''}${q.trim() && !ls.length && !ts.length ? html`<p>Nada encontrado para "${q}".</p>` : ''}`);
+}
+
+/* ── ações ── */
+const muda = (k, v) => { v == null || v === '' ? est.q.delete(k) : est.q.set(k, v); zeraPag(); gravar(); };
+const zeraPag = () => { for (const t of Object.values(est.tabs || {})) t.pag = 0; };
+const ACOES = {
+  menu() { document.body.classList.add('menu-aberto'); $('#veu').hidden = false; $('#lateral a')?.focus(); }, 'fechar-menu'() { document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; },
+  recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
+  tema() { const t = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro'; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } menu(); },
+  async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
+  periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), faceta(b) { const [f, o] = contagem(b.dataset.k); abrirMenu(b, menuFaceta(f, o), f.t); },
+  atalho(b) { const [p, d, a] = chaves(); est.q.delete(d); est.q.delete(a); muda(p, b.dataset.k); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); },
+  filtrar(b) { const k = b.dataset.f, v = b.dataset.v, s = escolha(k); est.q.delete(k); if (!(s.length === 1 && s[0] === v)) est.q.append(k, v); zeraPag(); gravar(); desenhar({ so: 'tudo' }); },
+  param(b) { muda(b.dataset.k, b.dataset.v); desenhar({ so: 'tudo' }); $(`[data-acao=param][data-v="${CSS.escape(b.dataset.v)}"]`)?.focus(); },
+  dia(b) { const d = b.dataset.v, [p, i, f] = chaves(), ja = est.q.get(p) === 'livre' && est.q.get(i) === d && est.q.get(f) === d; est.q.set('m', d.slice(0, 7)); if (ja) { est.q.delete(i); est.q.delete(f); muda(p, null); } else { est.q.set(i, d); est.q.set(f, d); muda(p, 'livre'); } desenhar({ so: 'tudo' }); $(`[data-acao=dia][data-v="${d}"]`)?.focus(); },
+  limpar() { for (const f of tela().facetas) est.q.delete(f.k); muda('q', null); desenhar({ so: 'tudo' }); $('#q').focus(); },
+  'mostrar-filtros'(b) { b.setAttribute('aria-expanded', $('#barra .facetas').classList.toggle('aberta')); },
+  ordenar(b) { const t = ((est.tabs ??= {})[b.dataset.tab] ??= {}), at = b.closest('th').getAttribute('aria-sort'); t.desc = at ? at === 'ascending' : b.closest('th').classList.contains('num'); t.ord = b.dataset.k; t.pag = 0; corpoMantem(); $(`.tab[data-tab="${b.dataset.tab}"] [data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); },
+  pagina(b) { ((est.tabs ??= {})[b.dataset.tab] ??= {}).pag = Number(b.dataset.p); desenhar({ so: 'corpo' }); $(`.tab[data-tab="${b.dataset.tab}"]`)?.closest('.card').scrollIntoView({ block: 'start' }); },
+  mais(b) { const c = b.dataset.c; est.mais = { ...est.mais, [c]: (est.mais?.[c] || 30) + 30 }; corpoMantem(); }, abrir(b) { if (paleta.open) paleta.close(); ficha.abrir(b.dataset.tipo, b.dataset.id); },
+  'fechar-ficha'() { $('#ficha').close(); }, 'aba-ficha': (b) => ficha.trocar(b.dataset.k), async copiar(b) { try { await navigator.clipboard.writeText(b.dataset.v); avisar('Copiado'); } catch { avisar('O navegador não deixou copiar'); } },
+  csv() { if (tela().planilha(linhasAgora) !== false) avisar('Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
+};
+function corpoMantem() { const y = scrollY, q = $('.quadro'), p = q && [q.scrollLeft, ...$$('.col-l').map((c) => c.scrollTop)], r = $$('.rola').map((x) => x.scrollLeft); desenhar({ so: 'corpo' }); if (p) { $('.quadro').scrollLeft = p[0]; $$('.col-l').forEach((c, i) => { c.scrollTop = p[i + 1]; }); } $$('.rola').forEach((x, i) => { x.scrollLeft = r[i] || 0; }); scrollTo(0, y); }
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-acao]');
+  if (!suspenso.hidden && !suspenso.contains(e.target) && !b?.matches('[data-acao=faceta],[data-acao=periodo]')) fecharMenu();
+  if (b && !(b.tagName === 'TR' && getSelection()?.toString())) ACOES[b.dataset.acao]?.(b);
+  else if (e.target.matches?.('dialog') && e.target !== entrada) e.target.close();
+});
+document.addEventListener('change', (e) => {
+  const m = e.target.dataset?.muda; if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
+  if (m === 'faceta') { const k = e.target.dataset.k, v = e.target.value, s = escolha(k).filter((x) => x !== v); est.q.delete(k); for (const x of [...s, ...(e.target.checked ? [v] : [])]) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); }
+});
+let espera;
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'q') { clearTimeout(espera); espera = setTimeout(() => { muda('q', e.target.value.trim()); desenhar({ so: 'corpo' }); }, 160); }
+  if (e.target.id === 'bq') achar(e.target.value);
+  if (e.target.matches('[data-acha]')) { const q = semAcento(e.target.value); $$('.m-lis label').forEach((l) => { l.hidden = !semAcento(l.querySelector('span').textContent).includes(q); }); }
+});
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.body.dataset.fora) { e.preventDefault(); paleta.open ? paleta.close() : abrirBusca(); }
+  if (e.key === 'Escape') { if (!suspenso.hidden) { e.preventDefault(); fecharMenu(true); } else if (document.body.classList.contains('menu-aberto')) ACOES['fechar-menu'](); }
+  if (e.key === 'Enter' && e.target.matches?.('tr[data-acao]')) ACOES.abrir(e.target);
+  if (paleta.open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) { const l = $$('#br a, #br button'), i = l.indexOf(document.activeElement); if (e.key === 'Enter' && i < 0) { e.preventDefault(); l[0]?.click(); } if (e.key !== 'Enter') { e.preventDefault(); (l[i + (e.key === 'ArrowDown' ? 1 : -1)] || $('#bq')).focus(); } }
+});
+const dica = $('#dica');
+document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('[data-dica]'); if (!a) { dica.hidden = true; return; } dica.textContent = a.dataset.dica; dica.hidden = false; const r = a.getBoundingClientRect(), w = dica.offsetWidth; dica.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`; dica.style.top = `${Math.max(8, r.top - dica.offsetHeight - 8)}px`; });
+addEventListener('scroll', () => { dica.hidden = true; if (!suspenso.hidden && innerWidth > 640) fecharMenu(); }, { passive: true });
+setInterval(() => { if (!document.hidden && usuario() && D.pronto) atualizar(true); }, A_CADA);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario() && D.pronto && Date.now() - D.em > A_CADA) atualizar(true); });
+
+/* ── início ── */
+try { if (localStorage.getItem('psai.menu')) document.documentElement.setAttribute('data-recolhido', ''); } catch { /* segue */ }
+retomar().then((ok) => (ok ? abrirPainel() : pedirEntrada()), () => pedirEntrada('Não deu para conferir sua entrada. Veja a internet.'));

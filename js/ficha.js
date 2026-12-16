@@ -1,0 +1,59 @@
+// Ficha do lead (painel que abre pela direita). Só leitura.
+import { D, detalhe, FAIXAS, CANAIS, SITUACOES, REUNIAO, formato } from './dados.js';
+import { html, bruto, pinta, $, n, dur, quando, data, link, maiuscula, TRACO } from './util.js';
+import { ic, selo, vazio } from './pecas.js';
+import { texto } from './telas/formularios.js';
+
+const dl = (l) => { const v = l.filter(([, x]) => x != null && x !== ''); return v.length ? html`<dl class="dados">${v.map(([k, x]) => html`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl>` : ''; };
+const bloco = (t, c) => (c ? html`<section class="bl"><h3>${t}</h3>${c}</section>` : '');
+const copia = (v) => (v ? html`<button type="button" class="copia" data-acao="copiar" data-v="${v}" title="Copiar">${v}${ic('copia')}</button>` : null);
+const site = (u, t) => { const h = link(u); return h ? html`<a href="${h}" target="_blank" rel="noopener noreferrer">${t || h.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 48)}${ic('fora')}</a>` : u || null; };
+const insta = (u) => { if (!u) return null; const m = /^@?([\w.]{2,30})$/.exec(u.trim()); return m ? site(`https://instagram.com/${m[1]}`, '@' + m[1]) : site(u); };
+const ABAS = [['resumo', 'Resumo'], ['form', 'Formulário'], ['conversa', 'Conversa'], ['historia', 'Histórico']];
+
+let atual = null;
+export function abrir(tipo, id) {
+  const x = tipo === 'ficha' ? D.fichas.find((f) => f.id === id) : null, l = tipo === 'lead' ? D.tLead.get(Number(id)) : x?.lead; if (!x && !l) return;
+  atual = { l, x, aba: x ? 'form' : 'resumo', det: null, erro: false }; const d = $('#ficha'); desenhar(); if (!d.open) d.showModal(); d.scrollTop = 0;
+  if (l) { const eu = atual; detalhe(l.id).then((r) => { eu.det = r; }, () => { eu.erro = true; }).then(() => { if (atual === eu && d.open) desenhar(); }); }
+}
+export function trocar(a) { if (atual) { atual.aba = a; desenhar(); $('#ficha [aria-selected=true]')?.focus(); } }
+
+function desenhar() {
+  const { l, x, aba } = atual, t = l?.titulo || x?.nome || 'Sem identificação';
+  pinta($('#ficha'), html`<header class="g-cab"><div><p class="sobre">${l ? l.codigo_lead : 'Visita sem contato'}</p><h2>${t}</h2><p class="g-sub">${l ? [l.nome_contato !== t && l.nome_contato, l.cargo, l.papel].filter(Boolean).join(' · ') : quando(x.inicio)}</p></div><button type="button" class="ico-bt" data-acao="fechar-ficha" aria-label="Fechar ficha">${ic('x')}</button></header>
+  ${l ? html`<div class="g-selos">${selo(l.coluna)}${l.statusNome !== l.coluna ? html`<span class="selo" data-tom="neutro">${l.statusNome}</span>` : ''}${l.faixa ? selo(FAIXAS[l.faixa] || l.faixa, l.faixa) : ''}${l.vez ? html`<span class="selo" data-tom="alerta">Espera nossa resposta</span>` : ''}${l.opt_out ? html`<span class="selo" data-tom="ruim">Pediu para parar</span>` : ''}${l.teste ? html`<span class="selo" data-tom="neutro">Teste</span>` : ''}</div>
+  <div class="g-abas" role="tablist">${ABAS.map(([k, r]) => html`<button type="button" role="tab" aria-selected="${k === aba}" data-acao="aba-ficha" data-k="${k}">${r}${k === 'form' && l.fichas.length ? html`<em>${l.fichas.length}</em>` : ''}</button>`)}</div>` : ''}
+  <div class="g-corpo">${!l || aba === 'form' ? forms(l, x) : aba === 'conversa' ? conversa() : aba === 'historia' ? historia() : resumo(l)}</div>`);
+}
+function espera() { return atual.erro ? vazio('Não deu para carregar agora.', 'Feche e abra a ficha de novo.') : html`<div class="carrega" aria-label="Carregando"><i></i><i></i><i></i></div>`; }
+
+function resumo(l) {
+  const e = atual.det?.extra || {}, t = l.t;
+  return html`${l.reunioes.map((r) => html`<section class="reu" data-tom="${r.sit}"><div><b>${r.titulo || 'Reunião de diagnóstico'}</b><span>${quando(r.inicio)}${r.duracao_min ? ` · ${n(r.duracao_min)} min` : ''}${r.sdr ? ` · ${D.nomeSdr(r.sdr)}` : ''}</span>${r.motivo_cancelamento ? html`<small>${r.motivo_cancelamento}</small>` : ''}</div>${selo(REUNIAO[r.sit] || r.situacao, r.sit)}${r.sit === 'marcada' && link(r.link_video) ? html`<a class="bt2" href="${link(r.link_video)}" target="_blank" rel="noopener noreferrer">Abrir vídeo</a>` : ''}</section>`)}
+  ${bloco('Contato', dl([['Telefone', copia(l.fone)], ['E-mail', copia(l.email_publico)], ['Site', site(l.site)], ['Instagram', insta(l.instagram)], ['LinkedIn', site(l.linkedin, 'Abrir perfil')]]))}
+  ${bloco('Empresa', dl([['Segmento', l.segmento], ['Cidade', [l.cidade, l.uf].filter(Boolean).join(', ')], ['Equipe', l.equipe || l.tamanho_time], ['Horas por semana na rotina', l.horas_semana], ['O que trava', l.trava], ['Prazo', l.prazo]]))}
+  ${bloco('Comercial', dl([['SDR', l.sdr ? l.nomeSdr : 'Sem SDR'], ['Entrou', quando(l.criado_em)], ['Primeiro contato', t.primeira_mensagem_em || l.primeiro_contato_em ? quando(t.primeira_mensagem_em || l.primeiro_contato_em) : null], ['Último contato', l.ult ? quando(l.ult) : null], ['Lead levou para responder', t.lead_levou_min != null ? dur(t.lead_levou_min) : null], ['A gente leva para responder', t.nossa_resposta_media_util_min != null ? `${dur(t.nossa_resposta_media_util_min)} em horário de trabalho` : null], ['Mensagens', t.enviadas || t.recebidas ? `${n(t.enviadas || 0)} enviadas · ${n(t.recebidas || 0)} recebidas` : null], ['Motivo da perda', l.motivoNome], ['Detalhe da perda', e.motivo_perda_detalhe]]))}
+  ${bloco('De onde veio', dl([['Origem', l.origemNome], ['Canal', l.origemForm], ['Campanha', l.campanha], ['Conjunto', l.conjunto], ['Criativo', l.criativo ? `${l.criativo}${formato(l.criativo) !== TRACO ? ` (${formato(l.criativo)})` : ''}` : null], ['Anúncio', l.anuncio !== l.criativo ? l.anuncio : null], ['Fonte', link(e.fonte) ? site(e.fonte) : e.fonte]]))}
+  ${l.nota_total != null ? bloco('Nota da pesquisa', html`<div class="notas">${[['Dor', l.nota_dor], ['Encaixe', l.nota_fit], ['Momento', l.nota_momento], ['Alcance', l.nota_alcance]].map(([k, v]) => html`<div><span>${k}</span><div class="trilho"><i style="width:${((Number(v) || 0) / 5) * 100}%"></i></div><b>${n(v)}</b></div>`)}<p>Total <b>${n(l.nota_total)}</b> de 20</p></div>`) : l.pontos != null ? bloco('Nota do formulário', html`<p class="txt">${n(l.pontos)} pontos${l.faixa ? `, ${(FAIXAS[l.faixa] || l.faixa).toLowerCase()}` : ''}${l.qualificado ? ', dentro do perfil' : ''}</p>`) : ''}
+  ${atual.det ? html`${e.sinal ? bloco('Sinal que chamou atenção', html`<p class="txt">${e.sinal}</p>`) : ''}${e.abordagem_sugerida ? bloco('Abordagem sugerida', html`<p class="txt">${e.abordagem_sugerida}</p>`) : ''}${e.obs ? bloco('Observações', html`<p class="txt">${e.obs}</p>`) : ''}` : espera()}`;
+}
+function forms(l, x) {
+  const fs = l ? [...(x ? [x] : []), ...l.fichas.filter((f) => f !== x)] : [x]; if (!fs.length) return vazio('Este lead não passou pelo formulário.', 'Veio da prospecção.');
+  return fs.map((f, i) => {
+    const ps = [...(f.ver?.perguntas.values() || [])], r = ps.filter((p) => texto(f.dados[p.nome])), nome = (p) => { const v = f.dados[p.nome], o = new Map(p.opcoes.map((q) => [q.v, q.t])); return Array.isArray(v) ? v.map((q) => o.get(q) ?? texto(q)).join(', ') : o.get(v) ?? texto(v); };
+    return html`<details class="resp" ${i ? '' : bruto('open')}><summary><span><b>${f.form?.nome || f.slug}</b><small>${quando(f.inicio)} · ${f.origem} · ${f.dispositivo}</small></span>${selo(SITUACOES[f.sit], f.sit)}</summary>
+    ${dl([['Última página', f.sit === 'concluiu' ? 'Enviou' : f.parou], ['Tempo', f.min != null ? dur(f.min) : null], ['Campanha', f.campanha], ['Criativo', f.criativo]])}${r.length ? html`<dl class="qa">${r.map((p) => html`<div><dt>${p.titulo}</dt><dd>${nome(p)}</dd></div>`)}</dl>` : html`<p class="nota">Não chegou a responder nenhuma pergunta.</p>`}</details>`;
+  });
+}
+function conversa() {
+  const c = atual.det?.conversa; if (!c) return espera(); if (!c.length) return vazio('Ainda não há conversa.', 'Nenhuma mensagem registrada com este lead.');
+  let d0 = '';
+  return html`<ol class="chat">${c.map((m) => { const d = data(m.ocorrido_em), nd = d !== d0; d0 = d; return html`${nd ? html`<li class="dia">${d}</li>` : ''}<li class="${m.direcao === 'enviada' ? 'nos' : 'eles'}"><p>${m.texto || '(sem texto registrado)'}</p><small>${m.direcao === 'enviada' ? D.nomeSdr(m.sdr) : 'Lead'} · ${CANAIS[m.canal] || m.canal} · ${quando(m.ocorrido_em).split(' · ')[1]}${m.automatica && m.direcao === 'recebida' ? ' · resposta automática' : ''}</small></li>`; })}</ol>`;
+}
+const TIPO = { lead_criado: 'Lead entrou', qualificado: 'Dentro do perfil', diagnostico_agendado: 'Diagnóstico marcado', diagnostico_cancelado: 'Diagnóstico cancelado', diagnostico_remarcado: 'Diagnóstico remarcado', diagnostico_realizado: 'Diagnóstico feito', diagnostico_faltou: 'Faltou no diagnóstico', diagnostico_confirmado: 'Confirmou o diagnóstico', reenvio_formulario: 'Respondeu o formulário de novo', formulario_respondido: 'Respondeu o formulário', mensagem_enviada: 'Mensagem enviada', resposta_lead: 'Lead respondeu', proposta_enviada: 'Proposta enviada', ganho: 'Venda', perdido: 'Perdido' };
+function historia() {
+  const h = atual.det?.linha; if (!h) return espera();
+  const l = atual.l, ev = [...h.map((e) => ({ em: e.ocorrido_em, t: TIPO[e.tipo] || maiuscula(e.tipo.replace(/_/g, ' ')), s: [e.etapa_depois && e.etapa_depois !== e.etapa_antes && `Etapa: ${e.etapa_depois}`, e.canal && (CANAIS[e.canal] || e.canal)].filter(Boolean).join(' · ') })), ...(h.some((e) => e.tipo === 'lead_criado') ? [] : [{ em: l.criado_em, t: 'Lead entrou', s: l.origemNome }]), ...(l.t.primeira_mensagem_em ? [{ em: l.t.primeira_mensagem_em, t: 'Primeira mensagem nossa', s: '' }] : []), ...(l.t.primeira_resposta_em ? [{ em: l.t.primeira_resposta_em, t: 'Primeira resposta do lead', s: '' }] : []), ...(l.perdido_em ? [{ em: l.perdido_em, t: 'Perdido', s: l.motivoNome || '' }] : [])].sort((a, b) => (a.em < b.em ? 1 : -1));
+  return html`<ol class="linha">${ev.map((e) => html`<li><b>${e.t}</b>${e.s ? html`<span>${e.s}</span>` : ''}<small>${quando(e.em)}</small></li>`)}</ol>`;
+}
