@@ -1,7 +1,7 @@
 import { D, formato, FAIXAS } from '../dados.js';
 import { html, n, pct, pt, brl, dur, mediana, conta, quando, csv, TRACO, plural } from '../util.js';
-import { cabeca, abas, kpis, cartao, barras, colunas, tabelaH, vazio } from '../pecas.js';
-import { est, aqui, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
+import { cabeca, kpis, cartao, colunas, tabelaH, vazio } from '../pecas.js';
+import { est, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
 import { geral, respostas } from './formularios.js';
 import { ehLead, soma, fatos } from '../contas.js';
 import { overview } from './overview.js';
@@ -12,9 +12,11 @@ export const facetas = [
   { k: 'origem', t: 'Origem', v: (x) => x.canal },
 ];
 export const busca = 'Buscar campanha, criativo ou lead';
-const ABAS = [['', 'Overview'], ['campanhas', 'Campanhas'], ['criativos', 'Criativos'], ['anti-curioso', 'Anti-curioso'], ['origens', 'Origens'], ['meta', 'Eventos da Meta']];
-const aba = () => (ABAS.some((a) => a[0] === est.aba) ? est.aba : '');
-export const topo = () => html`${cabeca('Tráfego · Campanhas', 'Visão gerencial', 'Conta os leads que chegaram pelo formulário, de anúncio ou de fora dele.')}${abas(ABAS.map(([k, t]) => [k, t, aqui(k)]), aba(), 'Visão gerencial')}`;
+const DE_FORM = 'Conta os leads que chegaram pelo formulário, de anúncio ou de fora dele.';
+const ABAS = { '': ['Overview', DE_FORM], campanhas: ['Campanhas', DE_FORM], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], 'anti-curioso': ['Anti-curioso', 'Como as pessoas andam no formulário Antes de contratar.'], origens: ['Origens', 'De onde vieram os leads do formulário.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
+const aba = () => (ABAS[est.aba] ? est.aba : '');
+export const nome = () => ABAS[aba()][0];
+export const topo = () => cabeca('Visão gerencial', ...ABAS[aba()]);
 
 // As visitas ao formulário e os leads que saíram delas entram juntos, com os mesmos filtros.
 export function base(per = periodo()) {
@@ -33,7 +35,7 @@ export function corpo(xs) {
   if (a === 'campanhas') return html`${aviso()}${quadro('campanhas', 'Performance por campanha', 'Campanha', xs, inv, (x) => x.campanha || SEM, 'Marcados e feitos são os diagnósticos. "Sem campanha" é quem chegou fora de anúncio. Role a tabela para o lado para ver as taxas.')}${quadro('conjuntos', 'Por conjunto de anúncios', 'Conjunto', xs.filter((x) => x.campanha), inv, (x) => x.conjunto || 'Sem conjunto', null)}`;
   if (a === 'criativos') return criativos(xs, inv);
   if (a === 'origens') return quadro('origens', 'Por origem', 'Origem', xs, inv.map((i) => ({ ...i, canal: 'Anúncio da Meta' })), (x) => x.canal, 'De onde a pessoa veio antes de abrir o formulário.');
-  ultimo = null; return html`${overview(xs, inv, per, { base, invest, facetas, aviso })}<div class="tres">${cartao('Leads por campanha', barras(conta(xs.filter(ehLead), (x) => x.campanha || SEM), { acao: 'campanha' }), { sub: 'clique para filtrar' })}${cartao('Leads por criativo', barras(conta(xs.filter(ehLead), (x) => x.criativo || SEMC).slice(0, 8), { acao: 'criativo', cor: 's4' }), { sub: 'clique para filtrar' })}${cartao('Leads por origem', barras(conta(xs.filter(ehLead), (x) => x.canal), { acao: 'origem', cor: 's2' }), { sub: 'clique para filtrar' })}</div>`;
+  ultimo = null; return html`${overview(xs, inv, per, { base, invest, facetas, aviso })}`;
 }
 const aviso = () => (D.invest.length ? '' : html`<p class="aviso"><b>Ainda não há gasto registrado.</b> Gasto, impressões e cliques entram sozinhos, três vezes ao dia, quando uma campanha nossa estiver no ar. Visitas, leads, diagnósticos e vendas já contam. Nome da campanha e do criativo vem do link do anúncio.</p>`);
 
@@ -79,10 +81,11 @@ function meta(per) {
   const l = D.meta.filter((m) => dentro(per, m.dia) && (comTestes() || !m.teste)), c = (g) => l.filter(g).length; ultimo = null;
   const env = (m) => m.situacao === 'enviado', can = (m) => m.situacao === 'cancelado', fal = (m) => /erro|falh|recus/.test(m.situacao), ult = l.filter(env).map((m) => m.enviado_em).filter(Boolean).sort().at(-1);
   const dias = diasDe(per, l.map((m) => m.dia)), vai = c((m) => !can(m));
-  const ls = Object.entries(EVENTOS).map(([k, [t, s]]) => { const d = l.filter((m) => m.event_name === k); return { k, t, s, total: d.length, env: d.filter(env).length, fila: d.filter((m) => !env(m) && !can(m) && !fal(m)).length, fal: d.filter(fal).length, can: d.filter(can).length, ult: d.filter(env).map((m) => m.enviado_em).filter(Boolean).sort().at(-1) }; });
-  return html`${kpis([{ r: 'Eventos entregues', v: n(c(env)), s: 'aceitos pela Meta' }, { r: 'Taxa de entrega', v: pt(pct(c(env), vai)), s: 'sem contar os cancelados' }, { r: 'Recusados', v: n(c(fal)), s: 'a Meta não aceitou' }, { r: 'Último envio', v: ult ? quando(ult) : TRACO, s: 'horário de Brasília' }])}
-  ${cartao('O que a Meta recebe', tabelaH('eventos', [{ k: 't', t: 'Evento', v: (x) => x.t, c: (x) => html`<b>${x.t}</b><small class="abaixo">${x.s}</small>` }, { ...num('env', 'Entregues'), padrao: 'desc' }, num('fila', 'Na fila'), num('fal', 'Recusados'), num('can', 'Cancelados'), { k: 'ult', t: 'Último', num: 1, v: (x) => x.ult, c: (x) => quando(x.ult) }], ls, est.tabs?.eventos || {}), { nota: 'Cancelados são, em geral, testes que não devem ir para a Meta. Os filtros de campanha e criativo não valem nesta aba.' })}
-  ${cartao('Entregas por dia', colunas(dias.l, [{ t: 'Entregues', cor: 's3', v: dias.soma(l.filter(env).map((m) => [m.dia])) }]))}`;
+  const ls = Object.entries(EVENTOS).map(([k, [t, s]]) => { const d = l.filter((m) => m.event_name === k); return { k, t, s, camp: d.filter((m) => env(m) && m.chegada === 'Campanha').length, env: d.filter(env).length, fila: d.filter((m) => !env(m) && !can(m) && !fal(m)).length, fal: d.filter(fal).length, can: d.filter(can).length, ult: d.filter(env).map((m) => m.enviado_em).filter(Boolean).sort().at(-1) }; });
+  const de = (q) => c((m) => env(m) && m.chegada === q), serie = (t, cor, q = t) => ({ t, cor, v: dias.soma(l.filter((m) => env(m) && m.chegada === q).map((m) => [m.dia])) });
+  return html`${c(env) && !de('Campanha') ? html`<p class="aviso calmo"><b>Nenhum destes eventos veio de campanha.</b> O sistema avisa a Meta a cada ação real de um lead (preencheu, respondeu, marcou), venha ele de onde vier. Assim o pixel já aprende antes de o primeiro anúncio rodar.</p>` : ''}${kpis([{ r: 'Eventos entregues', v: n(c(env)), s: 'aceitos pela Meta' }, { r: 'Vieram de campanha', v: n(de('Campanha')), s: `${n(de('Orgânico'))} do formulário, sem anúncio · ${n(de('Prospecção'))} da prospecção` }, { r: 'Recusados', v: n(c(fal)), s: `${pt(pct(c(env), vai))} de entrega` }, { r: 'Último envio', v: ult ? quando(ult) : TRACO, s: 'horário de Brasília' }])}
+  ${cartao('O que a Meta recebe', tabelaH('eventos', [{ k: 't', t: 'Evento', v: (x) => x.t, c: (x) => html`<b>${x.t}</b><small class="abaixo">${x.s}</small>` }, { ...num('env', 'Entregues'), padrao: 'desc' }, num('camp', 'De campanha'), num('fila', 'Na fila'), num('fal', 'Recusados'), num('can', 'Cancelados'), { k: 'ult', t: 'Último', num: 1, v: (x) => x.ult, c: (x) => quando(x.ult) }], ls, est.tabs?.eventos || {}), { nota: 'Cancelados são, em geral, testes que não devem ir para a Meta. Os filtros de campanha e criativo não valem nesta aba.' })}
+  ${cartao('Entregas por dia', colunas(dias.l, [serie('De campanha', 's1', 'Campanha'), serie('Formulário, sem anúncio', 's3', 'Orgânico'), serie('Prospecção', 's4'), serie('Sem lead ligado', 's6', 'Sem lead')].filter((s, i) => !i || s.v.some(Boolean))), { sub: dias.semanal ? 'por semana' : 'por dia e origem do lead' })}`;
 }
 export function planilha() {
   if (!ultimo) return false;

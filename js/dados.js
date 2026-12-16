@@ -9,6 +9,7 @@ export const FAIXAS = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
 export const CANAIS = { whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Instagram', instagram_direct: 'Instagram', linkedin: 'LinkedIn', telefone: 'Telefone' };
 export const SITUACOES = { concluiu: 'Concluiu', fora: 'Fora do perfil', parcial: 'Parou com WhatsApp', abandonou: 'Parou no meio', abriu: 'Só abriu', agora: 'Preenchendo agora' };
 export const REUNIAO = { marcada: 'Marcada', remarcada: 'Remarcada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Faltou', no_show: 'Faltou', semreg: 'Falta registrar' };
+export const AUTO = { ligada: 'Ligada', agendada: 'Programada', falhou: 'Falhou', concluida: 'Concluída', pausada: 'Pausada', cancelada: 'Cancelada', removida: 'Removida' };
 export const chegada = (l) => (!l ? 'Sem lead' : l.pago ? 'Campanha' : l.formulario ? 'Orgânico' : 'Prospecção');
 const ORIGENS = { solides: 'Sólides', infojobs: 'InfoJobs', outro_site_de_vagas: 'Outros sites de vagas', linkedin: 'LinkedIn', google_maps: 'Google Maps', diretorio: 'Diretórios', site_empresa: 'Site da empresa', gupy: 'Gupy', formulario_psai: 'Formulário PSAI', outro: 'Outra' };
 const FORMS = { checagem: 'Antes de contratar', briefing: 'Briefing da empresa', 'checagem-teste': 'Teste: Antes de contratar', 'briefing-teste': 'Teste: Briefing', 'pre-diagnostico-teste': 'Teste: Pré-diagnóstico' };
@@ -50,7 +51,7 @@ export const formato = (c) => { const t = semAcento(c); return /carross?el|carou
 
 export const D = { pronto: false };
 export async function carregar() {
-  const [leads, tempos, funil, sessoes, respostas, formularios, versoes, reunioes, inter, catalogos, origens, invest, meta, sdrs] = await Promise.all([
+  const [leads, tempos, funil, sessoes, respostas, formularios, versoes, reunioes, inter, catalogos, origens, invest, meta, sdrs, links, autos, ocorr, autoDias] = await Promise.all([
     tabela('psai_leads', C_LEAD, 'id'), tabela('psai_lead_tempos', C_TEMPO, 'lead_id'),
     tabela('funil_sessoes', 'sessao_id,slug,versao,versao_id,teste,criada_em,tela,tela_nome,tela_titulo,desfecho,concluida_em,deixou_whatsapp,origem_codigo,campaign_id,adset_id,ad_id,placement,dispositivo,utms', 'criada_em,sessao_id'),
     tabela('sessoes', 'id,lead_id,referrer,fbclid,atualizada_em,previa', 'id'), tabela('respostas', 'sessao_id,versao_id,dados,pontos,faixa,parcial,atualizado_em,concluido_em', 'sessao_id'),
@@ -58,7 +59,9 @@ export async function carregar() {
     tabela('reunioes', C_REU, 'id'), tabela('interacoes', 'id,lead_id,direcao,canal,tipo,sdr,automatica,ocorrido_em,teste', 'id'),
     tabela('catalogos', 'tipo,codigo,texto,ordem', 'tipo,codigo', '&tipo=in.(motivo_perda)'), tabela('origens', 'codigo,canal,descricao', 'codigo'),
     tabela('investimento', 'id,data,origem_codigo,campaign_id,campanha_nome,adset_id,conjunto_nome,ad_id,anuncio_nome,valor_brl,cliques,cliques_link,impressoes,alcance,video_3s', 'id'),
-    tabela('meta_fila', 'id,event_name,situacao,criado_em,enviado_em,ultimo_status,teste', 'id'), tabela('sdrs', 'sdr,nome', 'ordem'),
+    tabela('meta_fila', 'id,event_name,situacao,criado_em,enviado_em,ultimo_status,teste,lead_id', 'id'), tabela('sdrs', 'sdr,nome', 'ordem'),
+    tabela('links_uteis', 'id,grupo,nome,url,nota,ordem,interno,oculta_url', 'ordem,id', '&ativo=is.true'), tabela('automacoes', 'chave,nome,descricao,responsavel,origem,quando,situacao,proxima', 'nome,chave'),
+    tabela('automacao_ocorrencias', 'id,chave,em,ok,detalhe', 'id'), tabela('automacao_dias', 'chave,dia,ok,falha,ultima', 'dia,chave'),
   ]);
 
   const por = (l, k) => new Map(l.map((x) => [x[k], x]));
@@ -169,7 +172,7 @@ export async function carregar() {
   }
   // Canal de cada lead: o do primeiro contato. Quem veio pelo formulário conta no dia em que deixou o contato; quem nós chamamos, no dia da primeira mensagem.
   for (const l of leads) {
-    const p = (intPorLead.get(l.id) || []).filter((i) => !i.automatica).sort((a, b) => (a.ocorrido_em < b.ocorrido_em ? -1 : 1))[0], v = l.formulario ? l.fichas.at(-1) : null;
+    const p = (intPorLead.get(l.id) || []).filter((i) => !i.automatica).sort((a, b) => (a.ocorrido_em === b.ocorrido_em ? (a.direcao === 'enviada' ? -1 : 1) : a.ocorrido_em < b.ocorrido_em ? -1 : 1))[0], v = l.formulario ? l.fichas.at(-1) : null;
     if (l.formulario) { l.metodo = l.pago ? (/^Anúncios/.test(v?.metodo || '') ? v.metodo : 'Anúncios da Meta') : v?.metodo || MET_CODIGO[l.origem_codigo] || 'Link direto'; l.ativo = !!v?.ativo; l.alcDia = l.dia; }
     else { l.alcDia = p?.dia || dia(l.t.primeira_mensagem_em || l.primeiro_contato_em); l.metodo = l.alcDia ? MET_CONVERSA[p?.canal || l.canal_contato] || 'Outro canal' : null; l.ativo = p?.direcao !== 'recebida'; }
   }
@@ -182,9 +185,17 @@ export async function carregar() {
     r.chegada = chegada(l); r.campanha = l?.campanha || campanha(r.campaign_id); r.criativo = l?.criativo || null; r.como = r.origem === 'formulario' ? 'Pelo próprio lead, no site' : r.origem === 'sdr' ? 'Na conversa com o SDR' : r.origem === 'link_direto' ? 'Link direto da agenda' : 'Outro jeito';
     r.busca = semAcento([r.nome, r.pessoa, r.empresa, l?.codigo_lead, l?.busca, r.titulo].join(' ')); r.digitos = l?.digitos || '';
   }
-  for (const m of meta) m.dia = dia(m.criado_em);
+  for (const m of meta) { m.dia = dia(m.criado_em); m.lead = tLead.get(m.lead_id) || null; m.teste = !!m.teste || testes.has(m.lead_id); m.chegada = chegada(m.lead); }
+  for (const l of links) { l.busca = semAcento([l.nome, l.grupo, l.nota].join(' ')); l.digitos = ''; }
+  // As do banco rodam a cada minuto, então chegam somadas por dia; as dos agentes, uma a uma.
+  const ocDe = agrupa(ocorr, (o) => o.chave), diasDeAuto = agrupa(autoDias, (o) => o.chave);
+  for (const a of autos) {
+    a.oc = [...(ocDe.get(a.chave) || []).map((o) => ({ em: o.em, dia: dia(o.em), n: 1, falha: o.ok ? 0 : 1, detalhe: o.detalhe, auto: a })), ...(diasDeAuto.get(a.chave) || []).map((o) => ({ em: o.ultima, dia: o.dia, n: Number(o.ok) + Number(o.falha), falha: Number(o.falha), detalhe: null, auto: a }))].sort((x, y) => (x.em < y.em ? 1 : -1));
+    a.ultima = a.oc[0]?.em || null; a.sit = a.situacao === 'concluida' && a.oc[0]?.falha ? 'falhou' : a.situacao;
+    a.busca = semAcento([a.nome, a.descricao, a.responsavel, a.quando].join(' ')); a.digitos = '';
+  }
 
-  Object.assign(D, { pronto: true, em: Date.now(), leads, tLead, fichas, formularios, reunioes, inter, invest, meta, sdrs: sdrs.map((s) => ({ ...s, nome: nomeSdr(s.sdr) })), nomeSdr, campanha });
+  Object.assign(D, { pronto: true, em: Date.now(), leads, tLead, fichas, formularios, reunioes, inter, invest, meta, links, autos, sdrs: sdrs.map((s) => ({ ...s, nome: nomeSdr(s.sdr) })), nomeSdr, campanha });
 }
 
 // Detalhes pesados (textos, conversa, histórico) só quando a ficha abre.

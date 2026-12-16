@@ -1,6 +1,6 @@
 # Painel PSAI
 
-Painel interno dos sócios, só de leitura: formulários, canais, CRM de leads, agendamentos e visão gerencial das campanhas.
+Painel interno dos sócios, só de leitura: formulários, canais, CRM de leads, agendamentos, visão gerencial das campanhas, automações e links.
 
 - Página estática, sem etapa de montagem: o que está na branch `main` é o que vai ao ar.
 - A entrada é conferida pelo Supabase. Sem entrar, o banco não devolve nenhum dado.

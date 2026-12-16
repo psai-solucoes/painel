@@ -8,9 +8,16 @@ import * as crm from './telas/crm.js';
 import * as gerencial from './telas/gerencial.js';
 import * as agenda from './telas/agenda.js';
 import * as canais from './telas/canais.js';
+import * as automacoes from './telas/automacoes.js';
+import * as links from './telas/links.js';
 import * as ficha from './ficha.js';
 
-const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']] };
+const TELAS = { formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
+const NAV = [
+  ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
+  ['Visão gerencial', [['gerencial', '', 'Overview', 'painel'], ['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
+  ['Operação', [['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
+];
 const A_CADA = 5 * 6e4;
 const conteudo = $('#conteudo'), lateral = $('#lateral');
 let lendo = false, falhou = false;
@@ -18,14 +25,14 @@ const tela = () => TELAS[est.tela][1];
 
 /* ── desenho ── */
 function menu() {
-  const item = (k, aba, t, i, ativo) => html`<a href="${ir(k, aba)}" ${ativo ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`;
-  const g = est.tela === 'gerencial' ? est.aba : null;
+  const item = ([k, aba, t, i]) => html`<a href="${ir(k, aba)}" ${est.tela === k && (k !== 'gerencial' || est.aba === aba) ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`, rolou = $('nav', lateral)?.scrollTop || 0;
   pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
-  <nav aria-label="Telas"><p>Captação</p>${item('formularios', '', 'Formulários', 'form', est.tela === 'formularios')}${item('canais', '', 'Canais', 'canal', est.tela === 'canais')}<p>Comercial</p>${item('crm', '', 'CRM de leads', 'crm', est.tela === 'crm')}${item('agenda', '', 'Agendamentos', 'cal', est.tela === 'agenda')}
-  <p>Tráfego</p>${item('gerencial', '', 'Visão gerencial', 'camp', g != null && !['criativos', 'anti-curioso'].includes(g))}${item('gerencial', 'criativos', 'Criativos', 'olho', g === 'criativos')}${item('gerencial', 'anti-curioso', 'Anti-curioso', 'filtro', g === 'anti-curioso')}</nav>
-  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button><div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="tema" aria-label="Trocar tema claro ou escuro">${ic(document.documentElement.dataset.tema === 'escuro' ? 'sol' : 'lua')}</button><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`);
+  <nav aria-label="Telas">${NAV.map(([g, l]) => html`<p>${g}</p>${l.map(item)}`)}</nav>
+  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' });
 }
+// Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
+const cores = () => html`<div class="cores" role="group" aria-label="Cor da página">${[['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua']].map(([k, t, i]) => html`<button type="button" data-acao="tema" data-v="${k}" title="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-label="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-pressed="${(document.documentElement.dataset.tema === 'escuro') === (k === 'escuro')}">${ic(i)}<span>${t}</span></button>`)}</div>`;
 const sinc = () => (lendo ? 'Atualizando...' : falhou ? 'Sem conexão, tentar de novo' : D.em ? `Atualizado às ${hora(D.em)}` : 'Aguardando');
 const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc(); s.parentElement.dataset.gira = lendo; } };
 
@@ -36,9 +43,9 @@ function desenhar({ so } = {}) {
   if (!D.pronto) return;
   const t = tela();
   if (so !== 'corpo') {
-    if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${TELAS[est.tela][0]} · Painel PSAI`; }
+    if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
     const ab = $('#barra .facetas')?.classList.contains('aberta'); pinta($('#topo'), t.topo());
-    pinta($('#barra'), barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca })); if (ab) $('#barra .facetas').classList.add('aberta');
+    pinta($('#barra'), barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca, semPeriodo: t.semPeriodo, semTestes: t.semTestes })); if (ab) $('#barra .facetas').classList.add('aberta');
   } else pinta($('#topo'), t.topo());
   linhasAgora = filtrar(); pinta($('#corpo'), t.corpo(linhasAgora));
 }
@@ -58,7 +65,7 @@ function pedirEntrada(msg) {
   fecharMenu(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
   pinta(entrada, html`<form id="f-entrar" method="dialog">${LOGO}<h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
   <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label><label>Senha<span class="senha"><input name="senha" type="password" autocomplete="current-password" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>
-  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button></form><img src="img/degraus.webp" width="746" height="900" alt="">`);
+  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button>${cores()}</form><img src="img/degraus.webp" width="746" height="900" alt="">`);
   if (!entrada.open) entrada.showModal(); $('[name=usuario]', entrada).focus();
 }
 entrada.addEventListener('cancel', (e) => e.preventDefault());
@@ -95,8 +102,8 @@ function contagem(k) { const t = tela(), f = t.facetas.find((x) => x.k === k); r
 const paleta = $('#busca');
 function abrirBusca() { if (!D.pronto) return; pinta(paleta, html`<label>${ic('busca')}<input type="search" id="bq" placeholder="Nome, empresa, código ou telefone" autocomplete="off" aria-label="Buscar lead"><kbd>Esc</kbd></label><div id="br"></div>`); achar(''); if (!paleta.open) paleta.showModal(); $('#bq').focus(); }
 function achar(q) {
-  const ls = q.trim() ? D.leads.filter((l) => !l.teste && combina(l, q)) : [], ts = Object.entries(TELAS).filter(([, t]) => semAcento(t[0]).includes(semAcento(q.trim())));
-  pinta($('#br'), html`${ts.map(([k, t]) => html`<a href="${ir(k)}" data-acao="fechar-busca">${ic(t[2])}<span>${t[0]}</span><small>Abrir tela</small></a>`)}${ls.slice(0, 12).map((l) => html`<button type="button" data-acao="abrir" data-tipo="lead" data-id="${l.id}"><span class="cod">${l.codigo_lead}</span><span>${l.titulo}${l.nome_contato && l.nome_contato !== l.titulo ? html` <small>${l.nome_contato}</small>` : ''}</span>${selo(l.coluna)}</button>`)}${ls.length > 12 ? html`<p>Mais ${n(ls.length - 12)}. Escreva mais um pouco para afinar.</p>` : ''}${q.trim() && !ls.length && !ts.length ? html`<p>Nada encontrado para "${q}".</p>` : ''}`);
+  const ls = q.trim() ? D.leads.filter((l) => !l.teste && combina(l, q)) : [], ts = NAV.flatMap((g) => g[1]).filter((t) => semAcento(t[2]).includes(semAcento(q.trim())));
+  pinta($('#br'), html`${ts.map(([k, aba, t, i]) => html`<a href="${ir(k, aba)}" data-acao="fechar-busca">${ic(i)}<span>${t}</span><small>Abrir tela</small></a>`)}${ls.slice(0, 12).map((l) => html`<button type="button" data-acao="abrir" data-tipo="lead" data-id="${l.id}"><span class="cod">${l.codigo_lead}</span><span>${l.titulo}${l.nome_contato && l.nome_contato !== l.titulo ? html` <small>${l.nome_contato}</small>` : ''}</span>${selo(l.coluna)}</button>`)}${ls.length > 12 ? html`<p>Mais ${n(ls.length - 12)}. Escreva mais um pouco para afinar.</p>` : ''}${q.trim() && !ls.length && !ts.length ? html`<p>Nada encontrado para "${q}".</p>` : ''}`);
 }
 
 /* ── ações ── */
@@ -105,7 +112,7 @@ const zeraPag = () => { for (const t of Object.values(est.tabs || {})) t.pag = 0
 const ACOES = {
   menu() { document.body.classList.add('menu-aberto'); $('#veu').hidden = false; $('#lateral a')?.focus(); }, 'fechar-menu'() { document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; },
   recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
-  tema() { const t = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } menu(); },
+  tema(b) { const t = b.dataset.v; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } for (const x of $$('[data-acao=tema]')) x.setAttribute('aria-pressed', x.dataset.v === t); },
   async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
   periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), faceta(b) { const [f, o] = contagem(b.dataset.k); abrirMenu(b, menuFaceta(f, o), f.t); },
   atalho(b) { const [p, d, a] = chaves(); est.q.delete(d); est.q.delete(a); muda(p, b.dataset.k); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); },
@@ -118,7 +125,7 @@ const ACOES = {
   pagina(b) { ((est.tabs ??= {})[b.dataset.tab] ??= {}).pag = Number(b.dataset.p); desenhar({ so: 'corpo' }); $(`.tab[data-tab="${b.dataset.tab}"]`)?.closest('.card').scrollIntoView({ block: 'start' }); },
   mais(b) { const c = b.dataset.c; est.mais = { ...est.mais, [c]: (est.mais?.[c] || 30) + 30 }; corpoMantem(); }, abrir(b) { if (paleta.open) paleta.close(); ficha.abrir(b.dataset.tipo, b.dataset.id); },
   'fechar-ficha'() { $('#ficha').close(); }, 'aba-ficha': (b) => ficha.trocar(b.dataset.k), async copiar(b) { try { await navigator.clipboard.writeText(b.dataset.v); avisar('Copiado'); } catch { avisar('O navegador não deixou copiar'); } },
-  csv() { if (tela().planilha(linhasAgora) !== false) avisar('Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
+  csv() { if (tela().planilha(linhasAgora) !== false) avisar(tela().semLeads ? 'Planilha baixada' : 'Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
 };
 function corpoMantem() { const y = scrollY, q = $('.quadro'), p = q && [q.scrollLeft, ...$$('.col-l').map((c) => c.scrollTop)], r = $$('.rola').map((x) => x.scrollLeft); desenhar({ so: 'corpo' }); if (p) { $('.quadro').scrollLeft = p[0]; $$('.col-l').forEach((c, i) => { c.scrollTop = p[i + 1]; }); } $$('.rola').forEach((x, i) => { x.scrollLeft = r[i] || 0; }); scrollTo(0, y); }
 

@@ -1,8 +1,8 @@
 import { D, SITUACOES, FAIXAS } from '../dados.js';
 import { html, n, pct, pt, dur, mediana, quando, conta, horaNum, csv, TRACO, plural } from '../util.js';
-import { cabeca, abas, kpis, cartao, funil, barras, colunas, calor, rosca, tabelaH, selo, delta, vazio } from '../pecas.js';
+import { ic, cabeca, abas, kpis, cartao, funil, barras, colunas, calor, rosca, tabelaH, selo, delta, vazio, elos } from '../pecas.js';
 import { REGUA, evasao } from '../contas.js';
-import { est, aqui, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
+import { est, aqui, ir, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
 
 const SO = (v) => v ?? 'Não respondeu';
 export const facetas = [
@@ -36,7 +36,12 @@ const numeros = (l) => {
 export function corpo(l) {
   const a = aba(); if (a === 'preenchimentos') return tabela(l); if (a === 'respostas') return respostas(l);
   const per = periodo(), f = escolhido(); if (!f) return vazio('Nenhum formulário publicado.');
-  return geral(l, f, per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : null);
+  return html`${links(f)}${geral(l, f, per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : null)}`;
+}
+function links(f) {
+  const ls = D.links.filter((x) => x.grupo === 'Formulários' && (!x.interno || comTestes())), lugar = f.slug === 'checagem' ? D.links.filter((x) => /^Antes de contratar/.test(x.grupo)) : [];
+  if (!ls.length) return '';
+  return cartao('Links dos formulários', html`<div class="lado">${elos(ls)}</div>${lugar.length ? html`<details class="mais-elos"><summary>${ic('seta')}Um link para cada lugar (${n(lugar.length)})</summary><p class="nota">É o mesmo formulário. Cada link marca de onde a pessoa veio.</p><div class="lado">${elos(lugar)}</div></details>` : ''}`, { sub: html`<a href="${ir('links')}">Ver todos os links</a>` });
 }
 // Também usado na Visão gerencial, na aba do anti-curioso.
 export function geral(l, f, lAntes, filtro = 'origem') {

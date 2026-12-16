@@ -1,5 +1,5 @@
 // Peças visuais usadas em todas as telas: ícones, números, barras, colunas, tabelas e filtros.
-import { html, bruto as _b, n, pt, pct, dm, semana, TRACO, semAcento, conta } from './util.js';
+import { html, bruto as _b, n, pt, pct, dm, semana, TRACO, semAcento, conta, link } from './util.js';
 
 const I = {
   form: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>', crm: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5M15.5 5.200a3 3 0 0 1 0 5.600M17 14.200c2 .6 3.2 2.2 3.5 4.8"/>',
@@ -9,6 +9,7 @@ const I = {
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.400M18.4 5.6 17 7M7 17l-1.4 1.4"/>', lua: '<path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10Z"/>',
   sair: '<path d="M14 4.500H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.500h7M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/>', gira: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.300L19.5 9M19.5 4.500V9H15"/>',
   recolhe: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M9.5 5v14"/>', baixa: '<path d="M12 4.500v10M8 11l4 4 4-4M5 19.500h14"/>', filtro: '<path d="M4.5 6.500h15M7.5 12h9M10.5 17.500h3"/>', ok: '<path d="m5.5 12.5 4 4 9-9"/>', olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+  raio: '<path d="M13 3.5 5.5 13.500H11l-1 7 7.500-10H12l1-7Z"/>', elo: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>', painel: '<path d="M4.500 16.500a7.500 7.500 0 1 1 15 0M12 16.500l3.500-5"/><path d="M4.500 19.500h15"/>', imagem: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.600"/><path d="m5 17 4.500-4 3 2.500L16 12l4 4"/>', bussola: '<circle cx="12" cy="12" r="8"/><path d="m15.500 8.500-2 5-5 2 2-5 5-2Z"/>', sinal: '<circle cx="12" cy="12" r="2"/><path d="M8 16a5.600 5.600 0 0 1 0-8M16 8a5.600 5.600 0 0 1 0 8M5.200 18.800a9.600 9.600 0 0 1 0-13.600M18.800 5.200a9.600 9.600 0 0 1 0 13.600"/>',
   canal: '<circle cx="5.5" cy="12" r="2.3"/><circle cx="18.5" cy="5.5" r="2.3"/><circle cx="18.5" cy="12" r="2.3"/><circle cx="18.5" cy="18.5" r="2.3"/><path d="M7.8 12h8.4M7.500 11 16.500 6.600M7.500 13l9 4.400"/>',
   copia: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.500V7A2.5 2.5 0 0 0 13 4.500H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.500h1.5"/>', fora: '<path d="M10 5.500H7A2.5 2.5 0 0 0 4.5 8v9A2.5 2.5 0 0 0 7 19.500h9a2.5 2.5 0 0 0 2.5-2.500v-3M13.5 4.500h6v6M19 5l-8 8"/>',
 };
@@ -32,6 +33,8 @@ function faisca(v) {
   return html`<svg class="faisca" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 L${_b(p.join(' L'))} L100 30Z"/><path d="M${_b(p.join(' L'))}"/></svg>`;
 }
 export const cartao = (titulo, corpo, { sub, classe = '', nota } = {}) => html`<section class="card ${classe}"><div class="card-h"><h2>${titulo}</h2>${sub ? html`<span class="sub">${sub}</span>` : ''}</div>${corpo}${nota ? html`<p class="nota">${nota}</p>` : ''}</section>`;
+// Lista de endereços com copiar e abrir. O WhatsApp não mostra o endereço, só os botões.
+export const elos = (l) => html`<ul class="elos">${l.map((x) => { const u = link(x.url); return u ? html`<li><div><b>${x.nome}</b>${x.nota ? html`<small>${x.nota}</small>` : ''}${x.oculta_url ? '' : html`<code>${x.url.replace(/^https?:\/\/(www\.)?/, '')}</code>`}</div><span><button type="button" class="bt2" data-acao="copiar" data-v="${x.url}" aria-label="Copiar o link ${x.nome}">${ic('copia')}Copiar</button><a class="ico-bt" href="${u}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${x.nome}" title="Abrir">${ic('fora')}</a></span></li>` : ''; })}</ul>`;
 export const vazio = (t, s) => html`<div class="vazio"><b>${t}</b>${s ? html`<p>${s}</p>` : ''}</div>`;
 
 export function funil(passos) {
@@ -66,7 +69,7 @@ export function rosca(l) {
   return html`<div class="rosca"><svg viewBox="0 0 42 42" role="img" aria-label="${l.map(([k, v]) => `${k}: ${v}`).join('; ')}">${l.map(([, v], i) => { const p = (v / t) * 100; const s = _b(`<circle cx="21" cy="21" r="${r}" style="stroke:var(--${CORES[i % 6]})" stroke-dasharray="${Math.max(p - (l.length > 1 ? 0.8 : 0), 0.2)} 100" stroke-dashoffset="${-ac}"/>`); ac += p; return s; })}<text x="21" y="22.8">${n(t)}</text></svg><ul>${l.map(([k, v], i) => html`<li><i style="background:var(--${CORES[i % 6]})"></i><span>${k}</span><b>${n(v)}</b><em>${pt(pct(v, t))}</em></li>`)}</ul></div>`;
 }
 
-const TOM = { concluiu: 'bom', Concluiu: 'bom', parcial: 'alerta', fora: 'neutro', abandonou: 'ruim', abriu: 'neutro', agora: 'azul', quente: 'ruim', morno: 'alerta', frio: 'azul', marcada: 'azul', realizada: 'bom', cancelada: 'neutro', faltou: 'ruim', 'Sem contato': 'neutro', 'Contato feito': 'azul', 'Em conversa': 'ciano', 'Diagnóstico agendado': 'violeta', 'Diagnóstico feito': 'violeta', Proposta: 'alerta', Venda: 'bom', Perdido: 'ruim' };
+const TOM = { concluiu: 'bom', Concluiu: 'bom', parcial: 'alerta', fora: 'neutro', abandonou: 'ruim', abriu: 'neutro', agora: 'azul', quente: 'ruim', morno: 'alerta', frio: 'azul', marcada: 'bom', realizada: 'azul', ligada: 'bom', agendada: 'azul', falhou: 'ruim', concluida: 'neutro', pausada: 'alerta', cancelada: 'neutro', faltou: 'ruim', 'Sem contato': 'neutro', 'Contato feito': 'azul', 'Em conversa': 'ciano', 'Diagnóstico agendado': 'violeta', 'Diagnóstico feito': 'violeta', Proposta: 'alerta', Venda: 'bom', Perdido: 'ruim' };
 export const selo = (t, k = t) => (t ? html`<span class="selo" data-tom="${TOM[k] || 'neutro'}">${t}</span>` : TRACO);
 export const tomDe = (k) => TOM[k] || 'neutro';
 

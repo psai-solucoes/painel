@@ -52,15 +52,15 @@ export const passa = (x, facetas, menos) => facetas.every((f) => { if (f.k === m
 export const comTestes = () => est.q.get('testes') === '1';
 export const ativos = (facetas) => facetas.reduce((a, f) => a + escolha(f.k).length, 0);
 
-export function barra(facetas, { antes = '', busca = 'Buscar' } = {}) {
+export function barra(facetas, { antes = '', busca = 'Buscar', semPeriodo, semTestes } = {}) {
   const p = periodo(), qt = ativos(facetas);
   return html`<div class="barra">
     ${antes}
-    <button type="button" class="per" data-acao="periodo" aria-haspopup="dialog">${ic('cal')}<b>${p.rot}</b><span>${rotDatas(p)}</span>${ic('seta')}</button>
+    ${semPeriodo ? '' : html`<button type="button" class="per" data-acao="periodo" aria-haspopup="dialog">${ic('cal')}<b>${p.rot}</b><span>${rotDatas(p)}</span>${ic('seta')}</button>`}
     <label class="campo-b">${ic('busca')}<input type="search" id="q" placeholder="${busca}" value="${est.q.get('q') || ''}" autocomplete="off" spellcheck="false" aria-label="${busca}"></label>
     <button type="button" class="bt2 so-cel" data-acao="mostrar-filtros" aria-expanded="false">${ic('filtro')}Filtros${qt ? ` (${qt})` : ''}</button>
     <div class="facetas">${facetas.map((f) => { const s = escolha(f.k); return html`<button type="button" class="fac" data-acao="faceta" data-k="${f.k}" aria-haspopup="dialog" ${s.length ? bruto('data-on') : ''}>${f.t}${s.length ? html`: <b>${s.length === 1 ? (f.r?.(s[0]) ?? s[0]) : `${n(s.length)} escolhidos`}</b>` : ''}${ic('seta')}</button>`; })}
-    <label class="chave"><input type="checkbox" data-muda="testes" ${comTestes() ? bruto('checked') : ''}><i></i>Mostrar testes</label>
+    ${semTestes ? '' : html`<label class="chave"><input type="checkbox" data-muda="testes" ${comTestes() ? bruto('checked') : ''}><i></i>Mostrar testes</label>`}
     ${qt || est.q.get('q') ? html`<button type="button" class="limpa" data-acao="limpar">Limpar filtros</button>` : ''}</div>
   </div>`;
 }

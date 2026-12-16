@@ -49,7 +49,7 @@ export function corpo(xs) {
     { r: 'Orgânico', v: n(org.length), s: `${pt(pct(org.length, l.length))} dos alcançados` },
     { r: 'Tráfego pago', v: n(pg.length), s: N.gasto ? `${brl(N.gasto)} investidos` : 'nenhum gasto registrado' },
     { r: 'Canal que mais marca', v: melhor?.nome || TRACO, s: melhor ? `${pt(pct(melhor.diag, melhor.leads))} dos alcançados marcam` : 'pouca base: precisa de 20 leads no canal' },
-    { r: 'Vendas', v: n(N.venda), s: `${n(N.feitos)} diagnósticos feitos` }])}
+    { r: 'Vendas', v: n(N.venda), s: plural(N.feitos, 'diagnóstico feito', 'diagnósticos feitos') }])}
   ${cartao('Leads alcançados por dia', colunas(dias.l, series), { sub: dias.semanal ? 'por semana' : 'por dia e canal', nota: 'Alcançado é quem recebeu a nossa primeira mensagem ou deixou o contato no formulário. Passe o mouse na coluna para ver os números.' })}
   <div class="duas iguais">${jornada(ORG, org, 'Nenhum lead orgânico com esses filtros.', 'Conversa dos SDRs, bio, direct, site e e-mail.')}${jornada(PAGO, pg, 'Nenhum lead de anúncio neste período.', 'Entra sozinho quando uma campanha nossa estiver no ar.')}</div>
   ${cartao('Conversão por canal', tabelaH('canais', cs, ls, est.tabs?.canais || {}, { total: ls.length > 1 ? soDe({ nome: 'Total', ...N, levou: mediana(l.map((x) => x.t.lead_levou_min)) }) : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: 'Conversaram são os leads que responderam de verdade; resposta automática não conta. Visitas são aberturas do formulário. Canal com poucos leads ainda não serve para comparar.' })}
