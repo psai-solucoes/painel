@@ -45,7 +45,6 @@ function links(f) {
   if (!ls.length) return null;
   return ['links', 'Links dos formulários', 'copiar e colar', html`<div class="lado">${elos(ls)}</div>${lugar.length ? html`<details class="mais-elos"><summary>${ic('seta')}Um link para cada lugar (${n(lugar.length)})</summary><p class="nota">É o mesmo formulário. Cada link marca de onde a pessoa veio.</p><div class="lado">${elos(lugar)}</div></details>` : ''}<p class="nota"><a href="${ir('links')}">Ver todos os links da PSAI</a></p>`];
 }
-// Também usado na Visão gerencial, na aba do anti-curioso.
 export function geral(l, f, lAntes, { filtro = 'origem', extra } = {}) {
   const per = periodo(), N = numeros(l), A = lAntes ? numeros(lAntes) : null, tem = A?.abriram > 0;
   const dias = diasDe(per, l.map((x) => x.dia)), serie = (q) => dias.soma(l.filter(q).map((x) => [x.dia]));

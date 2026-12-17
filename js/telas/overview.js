@@ -9,7 +9,7 @@ const SEM_GASTO = 'sem gasto registrado', FORM = 'checagem';
 
 function formulario(fs, ls, ev) {
   const c = (g) => fs.filter(g).length, abriu = fs.length, comp = c((x) => x.sit === 'concluiu'), parc = c((x) => x.sit === 'parcial'), fora = c((x) => x.sit === 'fora'), meio = c((x) => x.sit === 'abandonou'), so = c((x) => x.sit === 'abriu'), agora = c((x) => x.sit === 'agora');
-  const portas = html`<span class="portas"><a class="bt2" href="${ir('gerencial', 'anti-curioso')}">Ver respostas</a><a class="bt2" href="${ir('formularios', 'preenchimentos')}">Ver um a um</a></span>`;
+  const portas = html`<span class="portas"><a class="bt2" href="${ir('formularios', 'respostas')}">Ver respostas</a><a class="bt2" href="${ir('formularios', 'preenchimentos')}">Ver um a um</a></span>`;
   if (!abriu) return cartao('Como o formulário está recebendo', vazio('Ninguém abriu o formulário neste período.'), { sub: portas });
   const faixas = [['Terminaram', comp, 'bom'], ['Deixaram WhatsApp e pararam', parc, 'alerta'], ['Fora do perfil', fora, 'neutro'], ['Pararam antes do WhatsApp', meio, 'ruim'], ['Só abriram', so, 'apagado'], ['Preenchendo agora', agora, 'azul']].filter((x) => x[1]);
   return cartao('Como o formulário está recebendo', html`<p class="txt">De <b>${plural(abriu, 'visita', 'visitas')}</b>, <b>${n(comp)}</b> ${comp === 1 ? 'terminou' : 'terminaram'} (${pt(pct(comp, abriu))}), <b>${n(parc)}</b> ${parc === 1 ? 'deixou' : 'deixaram'} o WhatsApp sem terminar e <b>${n(so)}</b> ${so === 1 ? 'saiu' : 'saíram'} sem responder nada.</p>

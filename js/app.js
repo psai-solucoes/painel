@@ -15,11 +15,11 @@ import * as links from './telas/links.js';
 import * as ficha from './ficha.js';
 import * as acoes from './acoes.js';
 
-const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
+const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'origens', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
   ['', [['inicio', '', 'Início', 'casa']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
-  ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
+  ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
   ['Operação', [['workflows', '', 'Workflows', 'fluxo'], ['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
 ];
 const A_CADA = 5 * 6e4;
@@ -92,6 +92,8 @@ acoes.ligar({ menu: () => menu(), async recarregar() { while (lendo) await new P
 /* ── rotas ── */
 function rota(primeira) {
   const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'inicio'; est.aba = ''; gravar(); }
+  // A aba Anti-curioso saiu em 17/12 (fazia o mesmo que Formulários): endereço antigo vai para Formulários.
+  if (est.tela === 'gerencial' && est.aba === 'anti-curioso') { est.tela = 'formularios'; est.aba = ''; gravar(); }
   if (est.aba && !TELAS[est.tela][3].includes(est.aba)) { est.aba = ''; gravar(); }
   // Visão geral oculta por enquanto (pedido dos sócios em 17/12): quem cair nela vai para Campanhas.
   if (est.tela === 'gerencial' && !est.aba && !gerencial.GERAL) { est.aba = 'campanhas'; gravar(); }
