@@ -81,7 +81,7 @@ export function reuniao(l, r, det) {
   const tr = det?.transcricao?.get(r.id);
   if (sit !== 'cancelada') bts.push(bt('call', r.gravacao_url || tr ? 'Editar gravação e transcrição' : 'Gravação e transcrição', o));
   const k = S.abre?.endsWith(`:${r.id}`) ? S.abre.split(':')[0] : null;
-  return html`${r.gravacao_url || tr ? html`<div class="ac-x">${r.gravacao_url ? html`<a href="${r.gravacao_url}" target="_blank" rel="noopener noreferrer">Ver gravação${ic('fora')}</a>` : ''}${tr ? html`<details><summary>Ver transcrição</summary><p class="txt">${tr}</p></details>` : ''}</div>` : ''}
+  return html`${r.gravacao_url || tr ? html`<div class="ac-x">${r.gravacao_url ? html`<a href="${r.gravacao_url}" target="_blank" rel="noopener noreferrer">${/^https:\/\/app\.read\.ai\//.test(r.gravacao_url) ? 'Ver no Read AI (vídeo e resumo)' : 'Ver gravação'}${ic('fora')}</a>` : ''}${tr ? html`<details><summary>Ver transcrição</summary><p class="txt">${tr}</p></details>` : ''}</div>` : ''}
   ${bts.length ? html`<div class="ac-g">${bts}</div>` : ''}${cal && (sit === 'marcada' || sit === 'remarcada') && !k ? html`<small class="ac-dica">Marcada pelo Cal.com: remarcar e cancelar abrem lá, e o painel atualiza sozinho.</small>` : ''}${k ? formReuniao(r, k, det) : ''}`;
 }
 function formReuniao(r, k, det) {
@@ -93,7 +93,7 @@ function formReuniao(r, k, det) {
   if (k === 'call') {
     const pronto = !!det, tr = det?.transcricao?.get(r.id) || '';
     return form('call', 'Gravação e transcrição da reunião', html`${campo('Link do vídeo da gravação', html`<input type="url" name="gravacao_url" value="${r.gravacao_url || ''}" placeholder="https://..." inputmode="url">`)}
-    ${campo('Transcrição', pronto ? html`<textarea name="transcricao" rows="8" data-pronto="1" placeholder="Cole aqui o texto da transcrição">${tr}</textarea>` : html`<textarea name="transcricao" rows="3" disabled>Carregando...</textarea>`, r.transcricao_fonte && r.transcricao_fonte !== 'painel' ? `Veio sozinha (${r.transcricao_fonte}).` : null)}`, 'Salvar', o);
+    ${campo('Transcrição', pronto ? html`<textarea name="transcricao" rows="8" data-pronto="1" placeholder="Cole aqui o texto da transcrição">${tr}</textarea>` : html`<textarea name="transcricao" rows="3" disabled>Carregando...</textarea>`, r.transcricao_fonte && r.transcricao_fonte !== 'painel' ? `Veio sozinha${r.transcricao_fonte === 'readai' ? ' do Read AI' : ''}. Se você mudar o texto, o Read AI não troca mais.` : null)}`, 'Salvar', o);
   }
   return '';
 }
@@ -175,7 +175,7 @@ export async function enviar(fm) {
     case 'call': {
       const u = v('gravacao_url'); if (u && !/^https:\/\//i.test(u)) return falha(ERROS.link_invalido);
       acao = 'registro_call'; p = { reuniao_id: reu, gravacao_url: u };
-      const t = fm.elements.transcricao; if (t?.dataset.pronto) p.transcricao = t.value; break; // sem carregar, não mexe na transcrição
+      const t = fm.elements.transcricao; if (t?.dataset.pronto && t.value !== t.defaultValue) p.transcricao = t.value; break; // só manda se mudou (assim a do Read AI continua chegando)
     }
     case 'venda': { const x = valorDe(v('valor')); if (!(x > 0)) return falha(ERROS.valor_invalido); acao = 'venda'; p = { valor: x, ...(v('em') && { em: brasilia(v('em')) }) }; break; }
     case 'contrato': return contrato(l, fm, falha);
