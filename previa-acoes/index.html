@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://lqxnyfloljgzoagmytuq.supabase.co wss://lqxnyfloljgzoagmytuq.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f1f3f9">
+<title>Painel PSAI</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fontes/intertight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/painel.css">
+<link rel="stylesheet" href="css/workflows.css">
+<script src="js/tema.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div id="casca" class="casca">
+  <aside id="lateral" class="lateral" aria-label="Menu do painel"></aside>
+  <div class="area">
+    <header class="barra-cel">
+      <button type="button" class="ico-bt" data-acao="menu" aria-label="Abrir menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <b>Painel PSAI</b>
+      <button type="button" class="ico-bt" data-acao="buscar" aria-label="Buscar lead"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button>
+    </header>
+    <main id="conteudo" tabindex="-1"><noscript>Ligue o JavaScript do navegador para abrir o painel.</noscript></main>
+  </div>
+</div>
+<div id="veu" class="veu" data-acao="fechar-menu" hidden></div>
+<dialog id="entrada" class="janela" aria-labelledby="entrada-t"></dialog>
+<dialog id="ficha" class="gaveta" aria-label="Ficha do lead"></dialog>
+<dialog id="busca" class="paleta" aria-label="Buscar"></dialog>
+<div id="dica" class="dica" role="tooltip" hidden></div>
+<div id="aviso" class="aviso-rapido" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
