@@ -11,7 +11,7 @@ export const facetas = [
   { k: 'origem', t: 'Origem', v: (x) => x.canal },
 ];
 export const busca = 'Buscar campanha, criativo ou lead';
-const ABAS = { '': ['Visão geral', 'Os números do período, do anúncio até a venda.'], campanhas: ['Campanhas', 'Quanto cada campanha custa e o que ela traz.'], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], origens: ['Origens', 'De onde vieram os leads do formulário.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
+const ABAS = { '': ['Visão geral', 'Os números do período, do anúncio até a venda.'], campanhas: ['Campanhas', 'Quanto cada campanha custa e o que ela traz.'], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
 const aba = () => (ABAS[est.aba] ? est.aba : '');
 export const nome = () => ABAS[aba()][0];
 export const topo = () => cabeca(...ABAS[aba()]);
@@ -31,7 +31,6 @@ export function corpo(xs) {
   if (a === 'meta') return meta(per);
   if (a === 'campanhas') return html`${aviso()}${quadro('campanhas', 'Performance por campanha', 'Campanha', xs, inv, (x) => x.campanha || SEM, 'Conta os leads do formulário. "Sem campanha" é quem chegou fora de anúncio.')}${quadro('conjuntos', 'Por conjunto de anúncios', 'Conjunto', xs.filter((x) => x.campanha), inv, (x) => x.conjunto || 'Sem conjunto', null)}`;
   if (a === 'criativos') return criativos(xs, inv);
-  if (a === 'origens') return quadro('origens', 'Por origem', 'Origem', xs, inv.map((i) => ({ ...i, canal: 'Anúncio da Meta' })), (x) => x.canal, 'De onde a pessoa veio antes de abrir o formulário.');
   ultimo = null; return html`${overview(xs, inv, per, { base, invest, facetas, aviso })}`;
 }
 const aviso = () => (D.invest.length ? '' : html`<p class="aviso"><b>Ainda não há gasto registrado.</b> Gasto, impressões e cliques entram sozinhos, quando uma campanha nossa estiver no ar.</p>`);
@@ -49,9 +48,9 @@ let ultimo = null;
 export const GERAL = false;
 const FILTRO = { campanhas: 'campanha', conjuntos: 'conjunto', criativos: 'criativo', origens: 'origem' };
 const vai = (id) => (l) => ir('gerencial', '', { [FILTRO[id]]: l.nome });
-function quadro(id, titulo, rot, xs, inv, f, nota) {
+function quadro(id, titulo, rot, xs, inv, f, nota, { semPlanilha } = {}) {
   const ls = linhas(xs, inv, f), cs = colsBase(rot); if (id !== 'conjuntos') ultimo = { id, cs, ls };
-  return cartao(titulo, tabelaH(id, cs, ls, est.tabs?.[id] || {}, { vai: GERAL ? vai(id) : null, total: ls.length > 1 ? { nome: 'Total', ...soma(xs, inv) } : null, vazioT: id === 'conjuntos' ? 'Nenhum conjunto de anúncios com visita neste período.' : undefined }), { nota: [nota, GERAL && 'Clique numa linha para ver a visão geral só dela.'].filter(Boolean).join(' '), sub: id === 'conjuntos' ? null : html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` });
+  return cartao(titulo, tabelaH(id, cs, ls, est.tabs?.[id] || {}, { vai: GERAL ? vai(id) : null, total: ls.length > 1 ? { nome: 'Total', ...soma(xs, inv) } : null, vazioT: id === 'conjuntos' ? 'Nenhum conjunto de anúncios com visita neste período.' : undefined }), { nota: [nota, GERAL && 'Clique numa linha para ver a visão geral só dela.'].filter(Boolean).join(' '), sub: id === 'conjuntos' || semPlanilha ? null : html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` });
 }
 
 function criativos(xs, inv) {
@@ -66,6 +65,15 @@ function criativos(xs, inv) {
     ${fatos([['Visitas', c.visitas], ['Leads', c.leads], ['Marcados', c.diag]])}</section>`)}</div>
   ${cartao('Todos os criativos', tabelaH('criativos', cs, ls, est.tabs?.criativos || {}, { vai: GERAL ? vai('criativos') : null, total: ls.length > 1 ? { nome: 'Total', formato: '', pago: null, ...soma(com, invC) } : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: `${GERAL ? 'Clique numa linha para ver a visão geral só daquele criativo. ' : ''}A ordem dos cartões é por diagnósticos feitos, depois marcados, leads e visitas.${pouca ? ' Menos de 30 visitas no total: ainda é cedo para escolher um vencedor.' : ''}` })}
   ${dobras([textos.length && ['textos', 'Por texto do anúncio', plural(textos.length, 'texto', 'textos'), cartao('Por texto do anúncio', tabelaH('textos', colsBase('Anúncio e texto'), textos, est.tabs?.textos || {}, {}), { nota: 'O final do nome (_a1, _a2) mostra qual texto acompanhou o mesmo criativo.' })]])}`;
+}
+
+// Aba Origens da tela Formulários (saiu da Visão gerencial em 17/12). Usa as visitas que a tela mostra, com os mesmos filtros,
+// e os leads que saíram delas. O gasto só entra no formulário que recebe anúncio.
+export function origens(fs, per, comGasto) {
+  const ls = [...new Set(fs.map((x) => x.lead).filter((l) => l?.formulario && (comTestes() || !l.teste)))];
+  for (const x of fs) x.canal = x.origem; for (const l of ls) l.canal = l.origemForm;
+  const inv = comGasto ? invest(per).map((i) => ({ ...i, canal: 'Anúncio da Meta' })) : [];
+  return html`${comGasto ? aviso() : ''}${quadro('origens', 'Por origem', 'Origem', [...fs, ...ls], inv, (x) => x.canal, 'De onde a pessoa veio antes de abrir o formulário. Os leads contam pelas visitas que aparecem com os filtros de cima.', { semPlanilha: true })}`;
 }
 
 const EVENTOS = { PartialAndComplete: ['Parcial ou completo', 'Foco da campanha: deixou o WhatsApp, terminando ou não'], Complete: ['Completo', 'Terminou o formulário'], Lead: ['Lead', 'Contato novo'], LeadQualificado: ['Lead no perfil', 'Equipe e momento dentro do perfil'], Contact: ['Respondeu', 'O lead respondeu a gente'], Schedule: ['Diagnóstico marcado', 'Reunião na agenda'], DiagnosticoRealizado: ['Diagnóstico feito', 'Reunião aconteceu'], PilotoFechado: ['Venda', 'Fechou com a PSAI'] };

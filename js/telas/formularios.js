@@ -3,6 +3,7 @@ import { html, n, pct, pt, dur, mediana, quando, conta, horaNum, csv, TRACO, plu
 import { ic, cabeca, abas, kpis, cartao, funil, barras, colunas, calor, rosca, tabelaH, selo, delta, vazio, elos, dobras } from '../pecas.js';
 import { REGUA, evasao } from '../contas.js';
 import { est, aqui, ir, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
+import { origens } from './gerencial.js';
 
 const SO = (v) => v ?? 'Não respondeu';
 export const facetas = [
@@ -14,7 +15,7 @@ export const facetas = [
 ];
 export const busca = 'Buscar por nome, resposta, e-mail ou telefone';
 const lista = () => D.formularios.filter((f) => comTestes() || !f.teste);
-const aba = () => (['preenchimentos', 'respostas'].includes(est.aba) ? est.aba : 'geral');
+const aba = () => (['preenchimentos', 'respostas', 'origens'].includes(est.aba) ? est.aba : 'geral');
 function escolhido() {
   const l = lista(), s = est.q.get('f');
   if (s === 'todos' && aba() === 'preenchimentos') return null;
@@ -23,7 +24,7 @@ function escolhido() {
 export function base(per = periodo()) { const f = escolhido(); return D.fichas.filter((x) => (comTestes() || !x.teste) && (!f || x.slug === f.slug) && dentro(per, x.dia)); }
 
 export const topo = () => html`${cabeca('Formulários', 'Quantas pessoas abrem, quantas terminam e onde elas param.', copiaLink())}
-  ${abas([['geral', 'Visão geral', aqui('')], ['preenchimentos', 'Preenchimentos', aqui('preenchimentos')], ['respostas', 'Respostas', aqui('respostas')]], aba(), 'Formulários')}`;
+  ${abas([['geral', 'Visão geral', aqui('')], ['preenchimentos', 'Preenchimentos', aqui('preenchimentos')], ['respostas', 'Respostas', aqui('respostas')], ['origens', 'Origens', aqui('origens')]], aba(), 'Formulários')}`;
 // O link do formulário escolhido fica sempre à mão, no topo.
 function copiaLink() { const f = escolhido(), x = f && D.links.find((k) => k.grupo === 'Formulários' && k.url.replace(/\/$/, '').endsWith(`/${f.slug}`)); return x ? html`<button type="button" class="bt2" data-acao="copiar" data-v="${x.url}">${ic('copia')}Copiar link do formulário</button>` : ''; }
 export function antes() {
@@ -36,7 +37,7 @@ const numeros = (l) => {
 };
 
 export function corpo(l) {
-  const a = aba(); if (a === 'preenchimentos') return tabela(l); if (a === 'respostas') return respostas(l);
+  const a = aba(); if (a === 'preenchimentos') return tabela(l); if (a === 'respostas') return respostas(l); if (a === 'origens') return origens(l, periodo(), escolhido()?.slug === 'checagem');
   const per = periodo(), f = escolhido(); if (!f) return vazio('Nenhum formulário publicado.');
   return geral(l, f, per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : null, { extra: [links(f)] });
 }
