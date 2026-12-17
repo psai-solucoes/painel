@@ -63,11 +63,15 @@ export async function retomar() {
   try { await renovar(); return true; } catch (e) { if (e.status) { guardar(null); return false; } throw e; }
 }
 
-async function pedir(caminho, tentou) {
+async function emDia() {
   if (!sessao) { aoSair(); throw new Error('sem sessão'); }
   if (sessao.vence < Date.now() + 60e3) {
     try { await renovar(); } catch (e) { if (e.status) { guardar(null); aoSair(); } throw e; }
   }
+  return sessao.access_token;
+}
+export async function pedir(caminho, tentou) {
+  await emDia();
   const r = await fetch(`${URL_BASE}/rest/v1/${caminho}`, { cache: 'no-store', headers: { apikey: CHAVE_PUBLICA, authorization: `Bearer ${sessao.access_token}` } });
   if (r.status === 401 && !tentou) { sessao.vence = 0; return pedir(caminho, true); }
   if (r.status === 401) { guardar(null); aoSair(); }
@@ -82,4 +86,39 @@ export async function tabela(nome, campos, ordem, extra = '') {
     tudo.push(...p);
     if (p.length < passo) return tudo;
   }
+}
+
+// Aviso de mudança, por evento: o banco diz só "mudou", sem nenhum dado, e a tela lê de novo com a sessão do sócio.
+// aoMudar roda a cada aviso e a cada ligação (o que mudou com a linha caída não se perde). Devolve a função que desliga.
+export function ouvir(assunto, aoMudar, aoEstado) {
+  const topico = `realtime:${assunto}`;
+  let ws = null, fim = false, vez = 0, ref = 0, pulso, volta, token, entrou = false;
+  const manda = (event, payload = {}, topic = topico) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
+  const cai = () => {
+    clearInterval(pulso); clearTimeout(volta); const w = ws; ws = null; entrou = false;
+    if (w) { w.onopen = w.onmessage = w.onclose = null; w.close(); }
+    if (!fim) { aoEstado(false); volta = setTimeout(liga, Math.min(60e3, 2000 * 2 ** vez++)); }
+  };
+  async function liga() {
+    try { token = await emDia(); } catch { return sessao && cai(); }
+    if (fim) return;
+    ws = new WebSocket(`${URL_BASE.replace('https', 'wss')}/realtime/v1/websocket?apikey=${CHAVE_PUBLICA}&vsn=1.0.0`);
+    let vivo = true;
+    ws.onopen = () => manda('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: true }, access_token: token });
+    ws.onclose = cai;
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data); vivo = true;
+      if (m.topic !== topico) return;
+      if (m.event === 'phx_reply' && !entrou) { if (m.payload.status !== 'ok') return cai(); entrou = true; vez = 0; aoEstado(true); aoMudar(); }
+      else if (m.event === 'broadcast') aoMudar();
+      else if (m.event === 'phx_error' || m.event === 'phx_close') cai();
+    };
+    pulso = setInterval(async () => {
+      if (!vivo || !entrou) return cai();
+      vivo = false; manda('heartbeat', {}, 'phoenix');
+      try { const t = await emDia(); if (t !== token) { token = t; manda('access_token', { access_token: t }); } } catch { /* a próxima leitura resolve */ }
+    }, 25e3);
+  }
+  liga();
+  return () => { fim = true; cai(); };
 }

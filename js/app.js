@@ -9,16 +9,17 @@ import * as crm from './telas/crm.js';
 import * as gerencial from './telas/gerencial.js';
 import * as agenda from './telas/agenda.js';
 import * as canais from './telas/canais.js';
+import * as workflows from './telas/workflows.js';
 import * as automacoes from './telas/automacoes.js';
 import * as links from './telas/links.js';
 import * as ficha from './ficha.js';
 
-const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
+const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
   ['', [['inicio', '', 'Início', 'casa']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
   ['Visão gerencial', [['gerencial', '', 'Visão geral', 'painel'], ['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
-  ['Operação', [['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
+  ['Operação', [['workflows', '', 'Workflows', 'fluxo'], ['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
 ];
 const A_CADA = 5 * 6e4;
 const conteudo = $('#conteudo'), lateral = $('#lateral');
@@ -41,9 +42,13 @@ const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc();
 let linhasAgora = [];
 function filtrar() { const t = tela(); return t.base().filter((x) => passa(x, t.facetas)); }
 const facetasTela = () => (est.tela === 'gerencial' && est.aba === 'meta' ? [] : tela().facetas);
+let montada = null;
+const desmonta = () => { montada?.desmontar(); montada = null; };
 function desenhar({ so } = {}) {
   if (!D.pronto) return;
   const t = tela();
+  // O mapa cuida da própria tela: no recarregar, só os números mudam e o ponto em que o sócio está fica igual.
+  if (t.montar) { if (so && montada === t) return t.renovar(); desmonta(); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = 'inicio'; document.title = `${TELAS[est.tela][0]} · Painel PSAI`; montada = t; return t.montar(conteudo); }
   if (so !== 'corpo') {
     if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
     pinta($('#topo'), t.topo());
@@ -65,7 +70,7 @@ async function atualizar(quieto) {
 const entrada = $('#entrada');
 function pedirEntrada(msg) {
   for (const d of $$('dialog[open]')) if (d !== entrada) d.close();
-  fecharMenu(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
+  fecharMenu(); desmonta(); workflows.esquecer(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
   pinta(entrada, html`<form id="f-entrar" method="dialog">${LOGO}<h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
   <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label><label>Senha<span class="senha"><input name="senha" type="password" autocomplete="current-password" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>
   <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button>${cores()}</form><img src="img/degraus.webp" width="746" height="900" alt="">`);
@@ -85,7 +90,7 @@ function abrirPainel() { rota(true); atualizar(true); }
 function rota(primeira) {
   const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'inicio'; est.aba = ''; gravar(); }
   if (est.aba && !TELAS[est.tela][3].includes(est.aba)) { est.aba = ''; gravar(); }
-  if (document.body.dataset.fora) return; if (antes !== est.tela) est.mais = {};
+  if (document.body.dataset.fora) return; if (antes !== est.tela) { est.mais = {}; desmonta(); }
   document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); menu(); desenhar(); if (!primeira) { scrollTo(0, 0); if (D.pronto) conteudo.focus({ preventScroll: true }); }
 }
 addEventListener('hashchange', () => rota());
