@@ -171,7 +171,7 @@ document.addEventListener('click', (e) => {
   else if (e.target.matches?.('dialog') && e.target !== entrada) e.target.close();
 });
 document.addEventListener('change', (e) => {
-  const m = e.target.dataset?.muda; if (m === 'autor') acoes.definirQuem(e.target.value); if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
+  const m = e.target.dataset?.muda; if (m === 'autor') acoes.definirQuem(e.target.value); if (m === 'ticket') { metas.definirTicket(e.target.value); desenhar({ so: 'corpo' }); } if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
   if (m === 'faceta') { const k = e.target.dataset.k, v = e.target.value, s = escolha(k).filter((x) => x !== v); est.q.delete(k); for (const x of [...s, ...(e.target.checked ? [v] : [])]) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); }
 });
 // Guarda o que a pessoa abriu, porque a tela se redesenha sozinha a cada 5 minutos.
