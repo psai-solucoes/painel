@@ -81,7 +81,8 @@ export const tomDe = (k) => TOM[k] || 'neutro';
 
 // Tabela com ordem por coluna e páginas. colunas: {k, t, v: valor para ordenar, c: célula, num, larga}
 // extra: coluna de detalhe, escondida até a pessoa pedir.
-export function tabelaH(id, todas, linhas, est, { abre, por = 25, total, vazioT } = {}) {
+// vai: endereço para onde a linha leva ao clicar (em vez de abrir uma ficha).
+export function tabelaH(id, todas, linhas, est, { abre, vai, por = 25, total, vazioT } = {}) {
   const extras = todas.filter((c) => c.extra).length, cols = est.tudo ? todas : todas.filter((c) => !c.extra);
   const o = cols.find((c) => c.k === est.ord) || cols.find((c) => c.padrao) || cols[0], desc = est.ord ? est.desc : o.padrao !== 'asc';
   const vs = new Map(linhas.map((l) => [l, o.v(l)]));
@@ -89,7 +90,7 @@ export function tabelaH(id, todas, linhas, est, { abre, por = 25, total, vazioT 
   const pags = Math.max(1, Math.ceil(ord.length / por)), p = Math.min(est.pag || 0, pags - 1), vis = ord.slice(p * por, p * por + por);
   if (!linhas.length) return vazio(vazioT || 'Nada encontrado com esses filtros.', 'Tente tirar um filtro ou aumentar o período.');
   return html`<div class="rola" tabindex="0" role="region" aria-label="Tabela"><table class="tab" data-tab="${id}"><thead><tr>${cols.map((c) => html`<th class="${c.num ? 'num' : ''}" ${c === o ? _b(`aria-sort="${desc ? 'descending' : 'ascending'}"`) : ''}><button type="button" data-acao="ordenar" data-tab="${id}" data-k="${c.k}">${c.t}</button></th>`)}</tr></thead>
-  <tbody>${vis.map((l) => { const a = abre?.(l); return html`<tr ${a ? _b(`tabindex="0" data-acao="abrir" data-tipo="${a[0]}" data-id="${Number.isFinite(a[1]) ? a[1] : String(a[1]).replace(/[^\w-]/g, '')}"`) : ''}>${cols.map((c) => html`<td class="${c.num ? 'num' : ''} ${c.larga ? 'larga' : ''}">${c.c ? c.c(l) : (c.v(l) ?? TRACO)}</td>`)}</tr>`; })}</tbody>${total ? html`<tfoot><tr>${cols.map((c, i) => html`<td class="${c.num ? 'num' : ''}">${i ? (c.c ? c.c(total) : c.v(total)) : 'Σ Total'}</td>`)}</tr></tfoot>` : ''}</table></div>
+  <tbody>${vis.map((l) => { const a = abre?.(l), h = !a && vai?.(l); return html`<tr ${a ? _b(`tabindex="0" data-acao="abrir" data-tipo="${a[0]}" data-id="${Number.isFinite(a[1]) ? a[1] : String(a[1]).replace(/[^\w-]/g, '')}"`) : h ? html`tabindex="0" data-acao="ir" data-href="${h}" title="Ver a visão geral de ${l.nome ?? ''}"` : ''}>${cols.map((c) => html`<td class="${c.num ? 'num' : ''} ${c.larga ? 'larga' : ''}">${c.c ? c.c(l) : (c.v(l) ?? TRACO)}</td>`)}</tr>`; })}</tbody>${total ? html`<tfoot><tr>${cols.map((c, i) => html`<td class="${c.num ? 'num' : ''}">${i ? (c.c ? c.c(total) : c.v(total)) : 'Σ Total'}</td>`)}</tr></tfoot>` : ''}</table></div>
   ${extras ? html`<button type="button" class="bt2 m-col" data-acao="colunas" data-tab="${id}" aria-expanded="${!!est.tudo}">${est.tudo ? 'Mostrar só o essencial' : `Ver mais ${extras} colunas`}</button>` : ''}
   ${pags > 1 ? html`<div class="pags"><span>${n(p * por + 1)} a ${n(Math.min(ord.length, p * por + por))} de ${n(ord.length)}</span><button type="button" class="bt2" data-acao="pagina" data-tab="${id}" data-p="${p - 1}" ${p ? '' : _b('disabled')}>Anterior</button><button type="button" class="bt2" data-acao="pagina" data-tab="${id}" data-p="${p + 1}" ${p < pags - 1 ? '' : _b('disabled')}>Próxima</button></div>` : ''}`;
 }

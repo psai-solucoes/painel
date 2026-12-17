@@ -19,7 +19,7 @@ const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulá
 const NAV = [
   ['', [['inicio', '', 'Início', 'casa']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
-  ['Visão gerencial', [['gerencial', '', 'Visão geral', 'painel'], ['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
+  ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', '', 'Visão geral', 'painel'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
   ['Operação', [['workflows', '', 'Workflows', 'fluxo'], ['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
 ];
 const A_CADA = 5 * 6e4;
@@ -149,6 +149,8 @@ const ACOES = {
   ordenar(b) { const t = ((est.tabs ??= {})[b.dataset.tab] ??= {}), at = b.closest('th').getAttribute('aria-sort'); t.desc = at ? at === 'ascending' : b.closest('th').classList.contains('num'); t.ord = b.dataset.k; t.pag = 0; corpoMantem(); $(`.tab[data-tab="${b.dataset.tab}"] [data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); },
   pagina(b) { ((est.tabs ??= {})[b.dataset.tab] ??= {}).pag = Number(b.dataset.p); desenhar({ so: 'corpo' }); $(`.tab[data-tab="${b.dataset.tab}"]`)?.closest('.card').scrollIntoView({ block: 'start' }); },
   mais(b) { const c = b.dataset.c; est.mais = { ...est.mais, [c]: (est.mais?.[c] || 30) + 30 }; corpoMantem(); }, abrir(b) { if (paleta.open) paleta.close(); ficha.abrir(b.dataset.tipo, b.dataset.id); },
+  // Linha que leva para outra visão (ex.: clicar numa campanha abre a visão geral dela).
+  ir(b) { location.hash = b.dataset.href; scrollTo(0, 0); },
   ac: (b) => acoes.clique(b), desfazer: (b) => acoes.desfazer(b.dataset.id),
   'fechar-ficha'() { $('#ficha').close(); }, 'aba-ficha': (b) => ficha.trocar(b.dataset.k), async copiar(b) { try { await navigator.clipboard.writeText(b.dataset.v); avisar('Copiado'); } catch { avisar('O navegador não deixou copiar'); } },
   csv() { if (tela().planilha(linhasAgora) !== false) avisar(tela().semLeads ? 'Planilha baixada' : 'Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
@@ -177,7 +179,7 @@ document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.tar
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.body.dataset.fora) { e.preventDefault(); paleta.open ? paleta.close() : abrirBusca(); }
   if (e.key === 'Escape') { if (!suspenso.hidden) { e.preventDefault(); fecharMenu(true); } else if (document.body.classList.contains('menu-aberto')) ACOES['fechar-menu'](); }
-  if (e.key === 'Enter' && e.target.matches?.('tr[data-acao]')) ACOES.abrir(e.target);
+  if (e.key === 'Enter' && e.target.matches?.('tr[data-acao]')) ACOES[e.target.dataset.acao]?.(e.target);
   if (paleta.open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) { const l = $$('#br a, #br button'), i = l.indexOf(document.activeElement); if (e.key === 'Enter' && i < 0) { e.preventDefault(); l[0]?.click(); } if (e.key !== 'Enter') { e.preventDefault(); (l[i + (e.key === 'ArrowDown' ? 1 : -1)] || $('#bq')).focus(); } }
 });
 const dica = $('#dica');

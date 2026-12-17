@@ -14,7 +14,7 @@ export function lerEndereco() {
 }
 const monta = (tela, aba, q) => { const s = q.toString(); return `#/${tela}${aba ? '/' + aba : ''}${s ? '?' + s : ''}`; };
 export const aqui = (aba, muda = {}) => { const q = new URLSearchParams(est.q); for (const [k, v] of Object.entries(muda)) v == null ? q.delete(k) : q.set(k, v); return monta(est.tela, aba ?? est.aba, q); };
-export const ir = (tela, aba = '') => { const q = new URLSearchParams(); for (const k of ['p', 'de', 'ate', 'pa', 'pade', 'paate', 'testes']) if (est.q.has(k)) q.set(k, est.q.get(k)); return monta(tela, aba, q); };
+export const ir = (tela, aba = '', extra = {}) => { const q = new URLSearchParams(); for (const k of ['p', 'de', 'ate', 'pa', 'pade', 'paate', 'testes']) if (est.q.has(k)) q.set(k, est.q.get(k)); for (const [k, v] of Object.entries(extra)) if (v != null) q.set(k, v); return monta(tela, aba, q); };
 export const gravar = () => history.replaceState(null, '', monta(est.tela, est.aba, est.q));
 
 const ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || '') && !Number.isNaN(Date.parse(d));

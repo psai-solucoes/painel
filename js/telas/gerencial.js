@@ -1,7 +1,7 @@
 import { D, formato, FAIXAS } from '../dados.js';
 import { html, n, pct, pt, brl, dur, mediana, conta, quando, csv, TRACO, plural } from '../util.js';
 import { cabeca, kpis, cartao, colunas, tabelaH, vazio, dobras } from '../pecas.js';
-import { est, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
+import { est, ir, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
 import { geral, respostas } from './formularios.js';
 import { ehLead, soma, fatos } from '../contas.js';
 import { overview } from './overview.js';
@@ -12,7 +12,7 @@ export const facetas = [
   { k: 'origem', t: 'Origem', v: (x) => x.canal },
 ];
 export const busca = 'Buscar campanha, criativo ou lead';
-const ABAS = { '': ['Visão geral', 'Do anúncio até a venda: onde o resultado trava.'], campanhas: ['Campanhas', 'Quanto cada campanha custa e o que ela traz.'], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], 'anti-curioso': ['Anti-curioso', 'Como as pessoas andam no formulário Antes de contratar.'], origens: ['Origens', 'De onde vieram os leads do formulário.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
+const ABAS = { '': ['Visão geral', 'Os números do período, do anúncio até a venda.'], campanhas: ['Campanhas', 'Quanto cada campanha custa e o que ela traz.'], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], 'anti-curioso': ['Anti-curioso', 'Como as pessoas andam no formulário Antes de contratar.'], origens: ['Origens', 'De onde vieram os leads do formulário.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
 const aba = () => (ABAS[est.aba] ? est.aba : '');
 export const nome = () => ABAS[aba()][0];
 export const topo = () => cabeca(...ABAS[aba()]);
@@ -46,9 +46,12 @@ const D_ = (c) => ({ ...c, extra: 1 });
 // Primeiro o que decide: gasto, lead, diagnóstico e o custo de cada um. O detalhe vem depois.
 const colsBase = (rot) => [{ k: 'nome', t: rot, v: (x) => x.nome, c: (x) => html`<b>${x.nome}</b>` }, dinheiro('gasto', 'Gasto'), D_(num('visitas', 'Visitas')), { ...num('leads', 'Leads'), padrao: 'desc' }, dinheiro('cpl', 'Custo/lead'), D_(num('completo', 'Completos')), D_(num('parcial', 'Incompletos')), num('diag', 'Marcados'), dinheiro('cpd', 'Custo/marcado'), D_(num('feitos', 'Feitos')), D_(dinheiro('cpf', 'Custo/feito')), num('venda', 'Vendas'), ...[taxa('tv', 'Visita → lead', 'leads', 'visitas'), taxa('tq', 'No perfil', 'qual', 'leads'), taxa('td', 'Lead → marcado', 'diag', 'leads'), ...(D.invest.length ? [num('imp', 'Impressões'), num('cli', 'Cliques'), taxa('ctr', 'Taxa de clique', 'cli', 'imp'), dinheiro('cpc', 'Custo/clique')] : [])].map(D_)];
 let ultimo = null;
+// Clicar numa linha abre a visão geral só daquele item (campanha, conjunto, criativo ou origem).
+const FILTRO = { campanhas: 'campanha', conjuntos: 'conjunto', criativos: 'criativo', origens: 'origem' };
+const vai = (id) => (l) => ir('gerencial', '', { [FILTRO[id]]: l.nome });
 function quadro(id, titulo, rot, xs, inv, f, nota) {
   const ls = linhas(xs, inv, f), cs = colsBase(rot); if (id !== 'conjuntos') ultimo = { id, cs, ls };
-  return cartao(titulo, tabelaH(id, cs, ls, est.tabs?.[id] || {}, { total: ls.length > 1 ? { nome: 'Total', ...soma(xs, inv) } : null, vazioT: id === 'conjuntos' ? 'Nenhum conjunto de anúncios com visita neste período.' : undefined }), { nota, sub: id === 'conjuntos' ? null : html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` });
+  return cartao(titulo, tabelaH(id, cs, ls, est.tabs?.[id] || {}, { vai: vai(id), total: ls.length > 1 ? { nome: 'Total', ...soma(xs, inv) } : null, vazioT: id === 'conjuntos' ? 'Nenhum conjunto de anúncios com visita neste período.' : undefined }), { nota: [nota, 'Clique numa linha para ver a visão geral só dela.'].filter(Boolean).join(' '), sub: id === 'conjuntos' ? null : html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` });
 }
 
 function criativos(xs, inv) {
@@ -61,7 +64,7 @@ function criativos(xs, inv) {
   const textos = linhas(com.filter((x) => x.anuncio !== x.criativo), invC.filter((x) => x.anuncio !== x.criativo), (x) => x.anuncio);
   return html`${aviso()}<div class="criativos">${melhor.slice(0, 3).map((c, i) => html`<section class="card cria"><div class="card-h"><span class="pos">${i + 1}º</span><span class="selo" data-tom="${c.pago ? 'azul' : 'neutro'}">${c.pago ? 'Anúncio' : 'Orgânico'}${c.formato !== TRACO ? ` · ${c.formato}` : ''}</span></div><h2 title="${c.nome}">${c.nome.replace(/[_-]+/g, ' ')}</h2><span class="sub">${c.camp || 'Fora de campanha'}</span>
     ${fatos([['Visitas', c.visitas], ['Leads', c.leads], ['Marcados', c.diag]])}</section>`)}</div>
-  ${cartao('Todos os criativos', tabelaH('criativos', cs, ls, est.tabs?.criativos || {}, { total: ls.length > 1 ? { nome: 'Total', formato: '', pago: null, ...soma(com, invC) } : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: `A ordem dos cartões é por diagnósticos feitos, depois marcados, leads e visitas.${pouca ? ' Menos de 30 visitas no total: ainda é cedo para escolher um vencedor.' : ''}` })}
+  ${cartao('Todos os criativos', tabelaH('criativos', cs, ls, est.tabs?.criativos || {}, { vai: vai('criativos'), total: ls.length > 1 ? { nome: 'Total', formato: '', pago: null, ...soma(com, invC) } : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: `Clique numa linha para ver a visão geral só daquele criativo. A ordem dos cartões é por diagnósticos feitos, depois marcados, leads e visitas.${pouca ? ' Menos de 30 visitas no total: ainda é cedo para escolher um vencedor.' : ''}` })}
   ${dobras([textos.length && ['textos', 'Por texto do anúncio', plural(textos.length, 'texto', 'textos'), cartao('Por texto do anúncio', tabelaH('textos', colsBase('Anúncio e texto'), textos, est.tabs?.textos || {}, {}), { nota: 'O final do nome (_a1, _a2) mostra qual texto acompanhou o mesmo criativo.' })]])}`;
 }
 
