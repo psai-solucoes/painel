@@ -2,7 +2,7 @@
 // Cada ação chama uma função fechada do banco, que confere a conta, anota quem fez e guarda o "antes" para desfazer.
 import { rpc, enviarArquivo, baixarArquivo } from './api.js';
 import { D, ETAPAS, REUNIAO } from './dados.js';
-import { html, $, brl, data, quando, avisar, dia, hoje, somaDias, n } from './util.js';
+import { html, $, reais, data, quando, avisar, dia, hoje, somaDias, n } from './util.js';
 import { ic } from './pecas.js';
 
 export const SOCIOS = ['Pedro', 'Anderson', 'Leandro'];
@@ -102,7 +102,7 @@ function formReuniao(r, k, det) {
 export const temNegocio = (l) => !!(l.reunioes.length || l.status === 'ganho' || l.valor_venda || l.contrato_path);
 export function negocio(l) {
   const k = S.abre, ganho = l.status === 'ganho';
-  const linhas = [['Valor da venda', l.valor_venda != null ? html`<b>${brl(l.valor_venda)}</b>` : 'Ainda não informado'], ['Fechada em', l.venda_em ? data(l.venda_em) : null],
+  const linhas = [['Valor da venda', l.valor_venda != null ? html`<b>${reais(l.valor_venda)}</b>` : 'Ainda não informado'], ['Fechada em', l.venda_em ? data(l.venda_em) : null],
     ['Contrato', l.contrato_path ? html`<button type="button" class="copia" data-acao="ac" data-f="baixar">${l.contrato_nome || 'contrato'}${ic('baixa')}</button>` : 'Nenhum anexado']].filter(([, v]) => v != null);
   return html`<dl class="dados">${linhas.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>
   <div class="ac-g">${bt('venda', ganho ? 'Mudar valor da venda' : 'Venda fechada', { tom: ganho ? '' : 'bom' })}${bt('contrato', l.contrato_path ? 'Trocar contrato' : 'Anexar contrato')}${l.contrato_path ? bt('contrato_remover', 'Tirar contrato') : ''}</div>

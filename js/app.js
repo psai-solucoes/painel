@@ -13,6 +13,7 @@ import * as workflows from './telas/workflows.js';
 import * as automacoes from './telas/automacoes.js';
 import * as links from './telas/links.js';
 import * as ficha from './ficha.js';
+import * as acoes from './acoes.js';
 
 const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'anti-curioso', 'origens', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
@@ -32,7 +33,7 @@ function menu() {
   pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
   <nav aria-label="Telas">${NAV.map(([g, l]) => html`${g ? html`<p>${g}</p>` : ''}${l.map(item)}`)}</nav>
-  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small>somente leitura</small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' });
+  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small><select class="lat-q" data-muda="autor" aria-label="Quem está usando o painel"><option value="">Quem é você?</option>${acoes.SOCIOS.map((s) => html`<option ${acoes.quem() === s ? bruto('selected') : ''}>${s}</option>`)}</select></small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' });
 }
 // Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
 const cores = () => html`<div class="cores" role="group" aria-label="Cor da página">${[['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua']].map(([k, t, i]) => html`<button type="button" data-acao="tema" data-v="${k}" title="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-label="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-pressed="${(document.documentElement.dataset.tema === 'escuro') === (k === 'escuro')}">${ic(i)}<span>${t}</span></button>`)}</div>`;
@@ -85,6 +86,8 @@ async function tentarEntrar(f) {
 }
 quandoSair(() => pedirEntrada('Sua entrada venceu. Entre de novo.'));
 function abrirPainel() { rota(true); atualizar(true); }
+// Depois de gravar uma ação: lê tudo de novo (esperando uma leitura que já esteja em curso) e a ficha aberta acompanha.
+acoes.ligar({ menu: () => menu(), async recarregar() { while (lendo) await new Promise((r) => setTimeout(r, 150)); await atualizar(true); ficha.renovar(); } });
 
 /* ── rotas ── */
 function rota(primeira) {
@@ -146,6 +149,7 @@ const ACOES = {
   ordenar(b) { const t = ((est.tabs ??= {})[b.dataset.tab] ??= {}), at = b.closest('th').getAttribute('aria-sort'); t.desc = at ? at === 'ascending' : b.closest('th').classList.contains('num'); t.ord = b.dataset.k; t.pag = 0; corpoMantem(); $(`.tab[data-tab="${b.dataset.tab}"] [data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); },
   pagina(b) { ((est.tabs ??= {})[b.dataset.tab] ??= {}).pag = Number(b.dataset.p); desenhar({ so: 'corpo' }); $(`.tab[data-tab="${b.dataset.tab}"]`)?.closest('.card').scrollIntoView({ block: 'start' }); },
   mais(b) { const c = b.dataset.c; est.mais = { ...est.mais, [c]: (est.mais?.[c] || 30) + 30 }; corpoMantem(); }, abrir(b) { if (paleta.open) paleta.close(); ficha.abrir(b.dataset.tipo, b.dataset.id); },
+  ac: (b) => acoes.clique(b), desfazer: (b) => acoes.desfazer(b.dataset.id),
   'fechar-ficha'() { $('#ficha').close(); }, 'aba-ficha': (b) => ficha.trocar(b.dataset.k), async copiar(b) { try { await navigator.clipboard.writeText(b.dataset.v); avisar('Copiado'); } catch { avisar('O navegador não deixou copiar'); } },
   csv() { if (tela().planilha(linhasAgora) !== false) avisar(tela().semLeads ? 'Planilha baixada' : 'Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
 };
@@ -158,7 +162,7 @@ document.addEventListener('click', (e) => {
   else if (e.target.matches?.('dialog') && e.target !== entrada) e.target.close();
 });
 document.addEventListener('change', (e) => {
-  const m = e.target.dataset?.muda; if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
+  const m = e.target.dataset?.muda; if (m === 'autor') acoes.definirQuem(e.target.value); if (m === 'testes') { muda('testes', e.target.checked ? '1' : null); desenhar({ so: 'tudo' }); }
   if (m === 'faceta') { const k = e.target.dataset.k, v = e.target.value, s = escolha(k).filter((x) => x !== v); est.q.delete(k); for (const x of [...s, ...(e.target.checked ? [v] : [])]) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); }
 });
 // Guarda o que a pessoa abriu, porque a tela se redesenha sozinha a cada 5 minutos.
@@ -169,7 +173,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'bq') achar(e.target.value);
   if (e.target.matches('[data-acha]')) achaOpcao(e.target);
 });
-document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.dataset.form === 'ac') acoes.enviar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.body.dataset.fora) { e.preventDefault(); paleta.open ? paleta.close() : abrirBusca(); }
   if (e.key === 'Escape') { if (!suspenso.hidden) { e.preventDefault(); fecharMenu(true); } else if (document.body.classList.contains('menu-aberto')) ACOES['fechar-menu'](); }

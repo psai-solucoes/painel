@@ -1,4 +1,4 @@
-// Lê as tabelas e monta o que as telas usam. Nada é gravado: nem no banco, nem no aparelho.
+// Lê as tabelas e monta o que as telas usam. Aqui nada é gravado; as ações dos sócios ficam em acoes.js.
 import { tabela } from './api.js';
 import { semAcento, maiuscula, agrupa, dia, TRACO } from './util.js';
 
@@ -41,9 +41,9 @@ const SEGMENTOS = [
 ];
 export const familia = (s) => { if (!s) return 'Não informado'; const t = semAcento(s); return SEGMENTOS.find(([, r]) => r.test(t))?.[0] || 'Outros serviços'; };
 
-const C_LEAD = 'id,codigo_lead,empresa,nome_contato,cargo,segmento,cidade,uf,tamanho_time,site,instagram,linkedin,whatsapp_publico,telefone_e164,email_publico,nota_dor,nota_fit,nota_momento,nota_alcance,nota_total,sdr,status,etapa,opt_out,criado_em,motivo_perda,perdido_em,ultimo_contato_em,teste,formulario_slug,parcial,origem,origem_canal,origem_codigo,campaign_id,adset_id,ad_id,equipe,papel,horas_semana,trava,prazo,pontos,faixa,qualificado,primeiro_contato_em,ultima_msg_nossa_em,ultima_resposta_lead_em,diagnostico_para,diagnostico_marcado_em,faltas,reenvios,modalidade,canal_contato,em_espera_ate';
+const C_LEAD = 'id,codigo_lead,empresa,nome_contato,cargo,segmento,cidade,uf,tamanho_time,site,instagram,linkedin,whatsapp_publico,telefone_e164,email_publico,nota_dor,nota_fit,nota_momento,nota_alcance,nota_total,sdr,status,etapa,opt_out,criado_em,motivo_perda,perdido_em,ultimo_contato_em,teste,formulario_slug,parcial,origem,origem_canal,origem_codigo,campaign_id,adset_id,ad_id,equipe,papel,horas_semana,trava,prazo,pontos,faixa,qualificado,primeiro_contato_em,ultima_msg_nossa_em,ultima_resposta_lead_em,diagnostico_para,diagnostico_marcado_em,faltas,reenvios,modalidade,canal_contato,em_espera_ate,retomar_em,valor_venda,venda_em,contrato_path,contrato_nome,contrato_em';
 const C_TEMPO = 'lead_id,primeira_mensagem_em,primeira_resposta_em,min_ate_1o_contato,min_uteis_ate_1o_contato,lead_levou_min,nossa_resposta_media_min,nossa_resposta_media_util_min,enviadas,recebidas,ultima_interacao_em';
-const C_REU = 'id,lead_id,situacao,inicio,fim,duracao_min,titulo,link_video,plataforma,origem,modalidade,convidado_nome,empresa,antecedencia_horas,motivo_remarcacao,lembrete_12h_em,confirmacao_1h_em,sdr,campaign_id,marcada_em,ultima_marcacao_em,realizada_em,faltou_em,cancelada_em,briefing_respondido_em,confirmada_pelo_lead_em,vezes_remarcada,motivo_cancelamento,origem_codigo,teste,criado_em';
+const C_REU = 'id,lead_id,situacao,inicio,fim,duracao_min,titulo,link_video,plataforma,origem,modalidade,convidado_nome,empresa,antecedencia_horas,motivo_remarcacao,lembrete_12h_em,confirmacao_1h_em,sdr,campaign_id,marcada_em,ultima_marcacao_em,realizada_em,faltou_em,cancelada_em,briefing_respondido_em,confirmada_pelo_lead_em,vezes_remarcada,motivo_cancelamento,origem_codigo,teste,criado_em,uid,gravacao_url,transcricao_fonte';
 
 // O nome do anúncio termina com o código do texto (_a1, _b2). O criativo é o nome sem esse código.
 export const criativo = (a) => (a ? a.replace(/_[a-z]\d{1,2}$/i, '') : null);
@@ -195,18 +195,20 @@ export async function carregar() {
     a.busca = semAcento([a.nome, a.descricao, a.responsavel, a.quando].join(' ')); a.digitos = '';
   }
 
-  Object.assign(D, { pronto: true, em: Date.now(), leads, tLead, fichas, formularios, reunioes, inter, invest, meta, links, autos, sdrs: sdrs.map((s) => ({ ...s, nome: nomeSdr(s.sdr) })), nomeSdr, campanha });
+  for (const l of leads) l.valor_venda = l.valor_venda == null ? null : Number(l.valor_venda);
+  Object.assign(D, { pronto: true, em: Date.now(), motivos: catalogos.filter((c) => c.tipo === 'motivo_perda').sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)), leads, tLead, fichas, formularios, reunioes, inter, invest, meta, links, autos, sdrs: sdrs.map((s) => ({ ...s, nome: nomeSdr(s.sdr) })), nomeSdr, campanha });
 }
 
 // Detalhes pesados (textos, conversa, histórico) só quando a ficha abre.
 const guardadas = new Map();
 export async function detalhe(id) {
   const g = guardadas.get(id); if (g && g.em === D.em) return g;
-  const [[extra], conversa, linha] = await Promise.all([
+  const [[extra], conversa, linha, transc] = await Promise.all([
     tabela('psai_leads', 'id,obs,sinal,abordagem_sugerida,motivo_perda_detalhe,fonte', 'id', `&id=eq.${Number(id)}`),
     tabela('interacoes', 'id,direcao,canal,tipo,sdr,texto,automatica,ocorrido_em,espera_min', 'ocorrido_em,id', `&lead_id=eq.${Number(id)}`),
-    tabela('linha_do_tempo', 'evento_id,tipo,ocorrido_em,etapa_antes,etapa_depois,status_antes,status_depois,motivo,canal,autor', 'ocorrido_em,evento_id', `&lead_id=eq.${Number(id)}`),
+    tabela('linha_do_tempo', 'evento_id,tipo,ocorrido_em,etapa_antes,etapa_depois,status_antes,status_depois,motivo,canal,autor,fonte,detalhe', 'ocorrido_em,evento_id', `&lead_id=eq.${Number(id)}`),
+    tabela('reunioes', 'id,transcricao', 'id', `&lead_id=eq.${Number(id)}&transcricao=not.is.null`),
   ]);
-  const r = { em: D.em, extra: extra || {}, conversa, linha }; guardadas.set(id, r); return r;
+  const r = { em: D.em, extra: extra || {}, conversa, linha, transcricao: new Map(transc.map((t) => [t.id, t.transcricao])) }; guardadas.set(id, r); return r;
 }
 export const esquecer = () => { guardadas.clear(); for (const k of Object.keys(D)) delete D[k]; D.pronto = false; };

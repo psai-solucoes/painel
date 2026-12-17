@@ -78,6 +78,27 @@ export async function pedir(caminho, tentou) {
   if (!r.ok) throw Object.assign(new Error('leitura ' + caminho.split('?')[0]), { status: r.status });
   return r.json();
 }
+// Gravar só passa por funções fechadas do banco, que conferem a conta e anotam quem fez. A tela não escreve em tabela nenhuma.
+async function manda(caminho, corpo, tipo, tentou) {
+  await emDia();
+  const r = await fetch(`${URL_BASE}/${caminho}`, { method: 'POST', cache: 'no-store', headers: { apikey: CHAVE_PUBLICA, authorization: `Bearer ${sessao.access_token}`, 'content-type': tipo }, body: corpo });
+  if (r.status === 401 && !tentou) { sessao.vence = 0; return manda(caminho, corpo, tipo, true); }
+  if (r.status === 401) { guardar(null); aoSair(); }
+  const j = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw Object.assign(new Error(j?.message || j?.error || 'gravacao'), { status: r.status, codigo: j?.message || j?.error || '' });
+  return j;
+}
+export const rpc = (nome, args) => manda(`rest/v1/rpc/${nome}`, JSON.stringify(args || {}), 'application/json');
+const trecho = (c) => c.split('/').map(encodeURIComponent).join('/');
+// Contratos: pasta fechada do banco; só conta de sócio envia e baixa.
+export const enviarArquivo = (caminho, arquivo) => manda(`storage/v1/object/contratos/${trecho(caminho)}`, arquivo, arquivo.type || 'application/octet-stream');
+export async function baixarArquivo(caminho) {
+  await emDia();
+  const r = await fetch(`${URL_BASE}/storage/v1/object/authenticated/contratos/${trecho(caminho)}`, { cache: 'no-store', headers: { apikey: CHAVE_PUBLICA, authorization: `Bearer ${sessao.access_token}` } });
+  if (!r.ok) throw Object.assign(new Error('arquivo'), { status: r.status });
+  return r.blob();
+}
+
 // O servidor devolve até 1.000 linhas por vez: pede em páginas até acabar.
 export async function tabela(nome, campos, ordem, extra = '') {
   const tudo = []; const passo = 1000;

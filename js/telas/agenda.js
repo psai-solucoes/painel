@@ -3,6 +3,7 @@ import { D, REUNIAO } from '../dados.js';
 import { html, bruto, n, pct, pt, quando, hora, hoje, dm, semana, somaDias, difDias, conta, mediana, dur, link, csv, plural } from '../util.js';
 import { cabeca, segmento, kpis, cartao, barras, tabelaH, selo, vazio, ic, dobras } from '../pecas.js';
 import { est, aqui, periodo, dentro, passa, comTestes } from '../filtros.js';
+import { registrar } from '../acoes.js';
 
 export const facetas = [
   { k: 'estado', t: 'Situação', v: (r) => r.estado, r: (v) => REUNIAO[v] || v, ordem: ['marcada', 'semreg', 'realizada', 'faltou', 'cancelada'] }, { k: 'sdr', t: 'SDR', v: (r) => r.nomeSdr },
@@ -25,7 +26,7 @@ export function corpo(l) {
     { r: 'Próximas', v: n(prox.length), s: p1 ? `a primeira é ${rotDia(p1.diaInicio).toLowerCase()}, ${hora(p1.inicio)}` : 'nenhuma marcada' },
     { r: 'Confirmadas', v: n(prox.filter((r) => r.confirmada_pelo_lead_em).length), s: `de ${plural(prox.length, 'próxima', 'próximas')}` }, { r: 'Realizadas', v: n(feitas), s: falta.length ? `${plural(falta.length, 'passou', 'passaram')} sem registro` : 'diagnósticos feitos' },
     { r: 'Comparecimento', v: pt(pct(feitas, feitas + faltas)), s: `${plural(feitas, 'feita', 'feitas')} · ${plural(faltas, 'falta', 'faltas')}` }])}
-  <div class="ag"><div class="ag-l">${falta.length ? cartao('Já passaram, falta registrar', lista(falta), { nota: 'O horário passou e ninguém anotou se a reunião aconteceu. Sem isso, o comparecimento sai errado.' }) : ''}
+  <div class="ag"><div class="ag-l">${falta.length ? cartao('Já passaram, falta registrar', lista(falta), { nota: 'O horário passou e ninguém anotou se a reunião aconteceu. Marque aqui: sem isso, o comparecimento sai errado. Errou? O aviso tem Desfazer.' }) : ''}
     ${cartao('Próximas reuniões', prox.length ? lista(prox) : vazio('Nenhuma reunião marcada daqui para a frente.'), { sub: prox.length ? plural(prox.length, 'reunião', 'reuniões') : null })}</div>
     <div class="ag-d">${calendario(base({ de: null, ate: null }).filter((r) => passa(r, facetas)), p1)}${propostos.length ? cartao('Horário proposto', html`<ul class="falas">${propostos.map((x) => html`<li><button type="button" data-acao="abrir" data-tipo="lead" data-id="${x.id}"><span>${x.titulo}</span><small>${x.codigo_lead} · ${x.nomeSdr}</small></button></li>`)}</ul>`, { nota: 'O SDR ofereceu um horário e o lead ainda não fechou. Os filtros não valem aqui.' }) : ''}</div></div>
   ${dobras([ja.length && ['ja', 'Reuniões encerradas', `${n(feitas)} ${feitas === 1 ? 'feita' : 'feitas'}, ${n(faltas)} ${faltas === 1 ? 'falta' : 'faltas'}, ${n(e('cancelada'))} ${e('cancelada') === 1 ? 'cancelada' : 'canceladas'}`, lista(ja)],
@@ -39,7 +40,7 @@ function lista(l) {
   return html`<ul class="ag-u">${l.map((r) => { const novo = r.diaInicio !== ult; ult = r.diaInicio; const v = r.estado === 'marcada' ? link(r.link_video) : null; return html`${novo ? html`<li class="ag-dia" data-hoje="${r.diaInicio === hoje()}"><b>${rotDia(r.diaInicio)}</b>${/,/.test(rotDia(r.diaInicio)) ? '' : html`<span>${SEM[semana(r.diaInicio)]}, ${dm(r.diaInicio)}</span>`}</li>` : ''}<li class="ag-i" data-tom="${r.estado}"><time>${hora(r.inicio)}${r.duracao_min ? html`<small>${n(r.duracao_min)} min</small>` : ''}</time>
     <button type="button" ${r.lead ? bruto(`data-acao="abrir" data-tipo="lead" data-id="${Number(r.lead.id)}"`) : bruto('disabled')}><b>${r.nome}</b><small>${[r.pessoa !== r.nome && r.pessoa, r.lead?.codigo_lead, r.nomeSdr].filter(Boolean).join(' · ')}</small>
     <span class="ag-s">${r.estado !== 'marcada' ? selo(REUNIAO[r.estado], r.estado === 'semreg' ? 'parcial' : r.estado) : r.confirmada_pelo_lead_em ? selo('Confirmada', 'Concluiu') : selo('Sem confirmação', 'parcial')}<em class="selo">${r.chegada}${r.campanha ? `: ${r.campanha}` : ''}</em>${r.vezes_remarcada ? html`<em class="selo">Remarcada ${plural(r.vezes_remarcada, 'vez', 'vezes')}</em>` : ''}${r.briefing_respondido_em ? html`<em class="selo" data-tom="bom">Briefing respondido</em>` : ''}${r.motivo_cancelamento ? html`<small>${r.motivo_cancelamento}</small>` : ''}</span></button>
-    ${v ? html`<a class="bt2" href="${v}" target="_blank" rel="noopener noreferrer">Abrir vídeo</a>` : r.estado === 'marcada' ? html`<span class="ag-v">Sem link de vídeo</span>` : ''}</li>`; })}</ul>`;
+    ${v ? html`<a class="bt2" href="${v}" target="_blank" rel="noopener noreferrer">Abrir vídeo</a>` : r.estado === 'marcada' ? html`<span class="ag-v">Sem link de vídeo</span>` : r.estado === 'semreg' ? registrar(r) : ''}</li>`; })}</ul>`;
 }
 // A cor do dia segue a reunião mais importante dele, nesta ordem.
 const TONS = ['marcada', 'realizada', 'semreg', 'faltou', 'cancelada'];

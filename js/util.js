@@ -15,6 +15,8 @@ export const n = (v) => v == null || Number.isNaN(v) ? TRACO : NI.format(Math.ro
 export const pct = (a, b) => (b ? (a / b) * 100 : null);
 export const pt = (v) => v == null ? TRACO : `${NI.format(v > 0 && v < 10 ? Math.round(v * 10) / 10 : Math.round(v))}%`;
 export const brl = (v) => v == null ? TRACO : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v);
+// Valor de uma venda: mostra os centavos quando tem.
+export const reais = (v) => v == null ? TRACO : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 }).format(v);
 export const plural = (q, um, varios) => `${n(q)} ${q === 1 ? um : varios}`;
 export const mediana = (l) => { const a = l.filter((x) => x != null && x >= 0).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
 export function dur(min) {
@@ -66,4 +68,10 @@ export function csv(nome, colunas, linhas) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
 }
 let relogio;
-export function avisar(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(relogio); relogio = setTimeout(() => { a.hidden = true; }, 3500); }
+// bt (opcional): um botão no aviso, como o Desfazer. Com botão, o aviso fica mais tempo.
+// Com a ficha aberta, o resto da página não aceita clique: o aviso entra na ficha e sobe por cima (popover).
+let caixa = null;
+function poe(a) { if (!a.showPopover) return; if (a.matches(':popover-open')) a.hidePopover(); const casa = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).pop() || document.body; if (a.parentNode !== casa) casa.append(a); a.showPopover(); }
+export function avisar(t, bt) { const a = (caixa ||= $('#aviso')); pinta(a, bt ? html`<span>${t}</span><button type="button" data-acao="${bt.acao}" data-id="${bt.id}">${bt.t}</button>` : t); a.hidden = false; poe(a); clearTimeout(relogio); relogio = setTimeout(() => { a.hidden = true; if (a.matches?.(':popover-open')) a.hidePopover(); }, bt ? 10e3 : 3500); }
+// A ficha redesenha tudo por dentro: devolve o aviso que estava aberto nela.
+export function reporAviso() { if (caixa && !caixa.hidden && !caixa.isConnected) poe(caixa); }
