@@ -64,7 +64,7 @@ export function geral(l, f, lAntes, { filtro = 'origem', extra } = {}) {
     ['origem', 'De onde vieram e por qual aparelho', origens[0] ? `mais de ${origens[0][0]}` : 'sem visitas', html`<div class="duas iguais">${cartao('Origem', barras(origens, { acao: filtro }), { sub: 'clique para filtrar' })}${cartao('Aparelho', rosca(conta(l, (x) => x.dispositivo)))}</div>`],
     ['hora', 'Dia e hora em que abrem', 'horário de Brasília', calor(l.map((x) => [x.dia, horaNum(x.inicio)]))],
     ['mais', 'Situação, tempo e leads quentes', `${dur(N.tempo)} para concluir`, html`<div class="duas iguais">${cartao('Situação', rosca(conta(l, (x) => SITUACOES[x.sit])))}${kpis([
-      { r: 'Tempo para concluir', v: dur(N.tempo), s: 'mediana, do abrir ao enviar' }, { r: 'Fora do perfil', v: n(N.fora), s: 'equipe de 1 ou mais de 80' },
+      { r: 'Tempo para concluir', v: dur(N.tempo), s: 'mediana, do abrir ao enviar' }, { r: 'Fora do perfil', v: n(N.fora), s: 'equipe de 1 pessoa (até 17/12, também mais de 80)' },
     { r: 'Leads quentes', v: n(N.quente), s: 'pela nota do formulário' }, { r: 'Com reunião', v: n(N.reuniao), s: 'leads com diagnóstico marcado ou feito' }])}</div>`],
     ...(extra || [])])}`;
 }
