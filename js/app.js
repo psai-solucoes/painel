@@ -12,12 +12,13 @@ import * as canais from './telas/canais.js';
 import * as workflows from './telas/workflows.js';
 import * as automacoes from './telas/automacoes.js';
 import * as links from './telas/links.js';
+import * as metas from './telas/metas.js';
 import * as ficha from './ficha.js';
 import * as acoes from './acoes.js';
 
-const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas', 'origens']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
+const TELAS = { inicio: ['Início', inicio, 'casa', []], metas: ['Metas 2027', metas, 'alvo', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas', 'origens']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
-  ['', [['inicio', '', 'Início', 'casa']]],
+  ['', [['inicio', '', 'Início', 'casa'], ['metas', '', 'Metas 2027', 'alvo']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
   ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
   ['Operação', [['workflows', '', 'Workflows', 'fluxo'], ['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
