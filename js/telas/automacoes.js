@@ -16,14 +16,16 @@ export const topo = () => cabeca('Automações', 'O que roda sozinho na PSAI e s
 export const base = () => D.autos;
 
 const futura = (a) => a.proxima && new Date(a.proxima) > Date.now() ? a.proxima : null;
-const proxima = (a) => (futura(a) ? quando(a.proxima) : a.sit === 'ligada' && /^quando/i.test(a.quando) ? 'Por evento' : a.sit === 'ligada' && /minuto/i.test(a.quando) ? 'Contínua' : TRACO);
+const proxima = (a) => (futura(a) ? quando(a.proxima) : a.sit === 'ligada' && /^quando/i.test(a.quando) ? 'Por evento' : a.sit === 'ligada' && /minuto/i.test(a.quando) ? 'Contínua' : a.sit === 'ligada' ? 'No horário' : TRACO);
+// Agente só grava tarefa única e falha: nas que se repetem, uma data antiga pareceria automação parada.
+const soFalha = (a) => a.sit === 'ligada' && !a.chave.startsWith('psai-') && !a.oc[0]?.falha;
 const roda = (a, per) => a.oc.filter((o) => dentro(per, o.dia));
 const soma = (l, k) => l.reduce((t, o) => t + o[k], 0);
 export function corpo(l) {
   const per = periodo(), c = (s) => l.filter((a) => a.sit === s).length, oc = l.flatMap((a) => roda(a, per)), falhas = oc.filter((o) => o.falha), prox = l.filter((a) => a.sit === 'agendada' && futura(a)).sort((a, b) => (a.proxima < b.proxima ? -1 : 1))[0];
   const cols = [
     { k: 'nome', t: 'Automação', v: (a) => a.nome, c: (a) => html`<b>${a.nome}</b>${a.descricao ? html`<small class="abaixo">${a.descricao}</small>` : ''}` }, { k: 'sit', t: 'Situação', v: (a) => ORDEM.indexOf(a.sit), c: (a) => selo(AUTO[a.sit], a.sit), padrao: 'asc' },
-    { k: 'quando', t: 'Quando roda', v: (a) => a.quando }, { k: 'resp', t: 'Quem faz', extra: 1, v: (a) => a.responsavel }, { k: 'prox', t: 'Próxima', v: futura, c: proxima }, { k: 'ult', t: 'Última', v: (a) => a.ultima, c: (a) => (a.ultima ? html`<span title="${quando(a.ultima)}">${/agora|min|h$/.test(faz(a.ultima)) ? (faz(a.ultima) === 'agora' ? 'agora' : `há ${faz(a.ultima)}`) : quando(a.ultima)}</span>` : TRACO) },
+    { k: 'quando', t: 'Quando roda', v: (a) => a.quando }, { k: 'resp', t: 'Quem faz', extra: 1, v: (a) => a.responsavel }, { k: 'prox', t: 'Próxima', v: futura, c: proxima }, { k: 'ult', t: 'Última', v: (a) => (soFalha(a) ? null : a.ultima), c: (a) => (soFalha(a) ? html`<span class="fraco">Só anota falha</span>` : a.ultima ? html`<span title="${quando(a.ultima)}">${/agora|min|h$/.test(faz(a.ultima)) ? (faz(a.ultima) === 'agora' ? 'agora' : `há ${faz(a.ultima)}`) : quando(a.ultima)}</span>` : TRACO) },
     { k: 'exe', t: 'Execuções', extra: 1, num: 1, v: (a) => soma(roda(a, per), 'n'), c: (a) => n(soma(roda(a, per), 'n')) }, { k: 'fal', t: 'Falhas', num: 1, v: (a) => soma(roda(a, per), 'falha'), c: (a) => n(soma(roda(a, per), 'falha')) },
   ];
   const colsOc = [
@@ -31,7 +33,7 @@ export function corpo(l) {
     { k: 'res', t: 'Resultado', v: (o) => (o.falha ? 0 : 1), c: (o) => (o.falha ? selo(o.n > 1 ? plural(o.falha, 'falha', 'falhas') : 'Falhou', 'faltou') : selo('Deu certo', 'Concluiu')) }, { k: 'n', t: 'Execuções', num: 1, v: (o) => o.n, c: (o) => n(o.n) }, { k: 'det', t: 'Detalhe', v: (o) => o.detalhe, c: (o) => (o.detalhe ? html`<span class="quebra">${o.detalhe}</span>` : TRACO) },
   ];
   return html`${kpis([
-    { r: 'Ligadas', v: n(c('ligada')), s: 'repetem sozinhas' }, { r: 'Programadas', v: n(c('agendada')), s: prox ? `a próxima é ${quando(prox.proxima)}` : 'nenhuma na fila' },
+    { r: 'Ligadas', v: n(c('ligada')), s: 'rodam sozinhas' }, { r: 'Programadas', v: n(c('agendada')), s: prox ? `a próxima é ${quando(prox.proxima)}` : 'nenhuma na fila' },
     { r: 'Execuções', v: n(soma(oc, 'n')), s: 'registradas no período' }, { r: 'Falhas', v: n(soma(oc, 'falha')), s: falhas.length ? `a última foi ${quando(falhas.map((o) => o.em).sort().at(-1))}` : 'nenhuma no período' }])}
   ${falhas.length ? cartao('Precisam de atenção', html`<ul class="falhas">${falhas.sort((a, b) => (a.em < b.em ? 1 : -1)).slice(0, 3).map((o) => html`<li><b>${o.auto.nome}</b><small>${o.auto.responsavel} · ${quando(o.em)}</small>${o.detalhe ? html`<p>${o.detalhe}</p>` : ''}</li>`)}</ul>`, { sub: falhas.length > 3 ? `3 mais novas de ${n(falhas.length)}` : null }) : ''}
   ${cartao('Todas as automações', tabelaH('autos', cols, l, est.tabs?.autos || {}, { por: 20, vazioT: 'Nenhuma automação com esses filtros.' }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` })}
