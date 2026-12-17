@@ -19,7 +19,7 @@ const TELAS = { inicio: ['Início', inicio, 'casa', []], formularios: ['Formulá
 const NAV = [
   ['', [['inicio', '', 'Início', 'casa']]],
   ['Captação', [['formularios', '', 'Formulários', 'form'], ['canais', '', 'Canais', 'canal']]], ['Comercial', [['crm', '', 'CRM de leads', 'crm'], ['agenda', '', 'Agendamentos', 'cal']]],
-  ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', '', 'Visão geral', 'painel'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
+  ['Visão gerencial', [['gerencial', 'campanhas', 'Campanhas', 'camp'], ['gerencial', 'criativos', 'Criativos', 'imagem'], ['gerencial', 'anti-curioso', 'Anti-curioso', 'filtro'], ['gerencial', 'origens', 'Origens', 'bussola'], ['gerencial', 'meta', 'Eventos da Meta', 'sinal']]],
   ['Operação', [['workflows', '', 'Workflows', 'fluxo'], ['automacoes', '', 'Automações', 'raio'], ['links', '', 'Links', 'elo']]],
 ];
 const A_CADA = 5 * 6e4;
@@ -93,6 +93,8 @@ acoes.ligar({ menu: () => menu(), async recarregar() { while (lendo) await new P
 function rota(primeira) {
   const antes = est.tela; lerEndereco(); if (!TELAS[est.tela]) { est.tela = 'inicio'; est.aba = ''; gravar(); }
   if (est.aba && !TELAS[est.tela][3].includes(est.aba)) { est.aba = ''; gravar(); }
+  // Visão geral oculta por enquanto (pedido dos sócios em 17/12): quem cair nela vai para Campanhas.
+  if (est.tela === 'gerencial' && !est.aba && !gerencial.GERAL) { est.aba = 'campanhas'; gravar(); }
   if (document.body.dataset.fora) return; if (antes !== est.tela) { est.mais = {}; desmonta(); }
   document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); menu(); desenhar(); if (!primeira) { scrollTo(0, 0); if (D.pronto) conteudo.focus({ preventScroll: true }); }
 }
