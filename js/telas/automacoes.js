@@ -16,7 +16,7 @@ export const topo = () => cabeca('Automações', 'O que roda sozinho na PSAI e s
 export const base = () => D.autos;
 
 const futura = (a) => a.proxima && new Date(a.proxima) > Date.now() ? a.proxima : null;
-const proxima = (a) => (futura(a) ? quando(a.proxima) : a.sit === 'ligada' && /minuto|quando chega/i.test(a.quando) ? 'Contínua' : TRACO);
+const proxima = (a) => (futura(a) ? quando(a.proxima) : a.sit === 'ligada' && /^quando/i.test(a.quando) ? 'Por evento' : a.sit === 'ligada' && /minuto/i.test(a.quando) ? 'Contínua' : TRACO);
 const roda = (a, per) => a.oc.filter((o) => dentro(per, o.dia));
 const soma = (l, k) => l.reduce((t, o) => t + o[k], 0);
 export function corpo(l) {
@@ -35,7 +35,7 @@ export function corpo(l) {
     { r: 'Execuções', v: n(soma(oc, 'n')), s: 'registradas no período' }, { r: 'Falhas', v: n(soma(oc, 'falha')), s: falhas.length ? `a última foi ${quando(falhas.map((o) => o.em).sort().at(-1))}` : 'nenhuma no período' }])}
   ${falhas.length ? cartao('Precisam de atenção', html`<ul class="falhas">${falhas.sort((a, b) => (a.em < b.em ? 1 : -1)).slice(0, 3).map((o) => html`<li><b>${o.auto.nome}</b><small>${o.auto.responsavel} · ${quando(o.em)}</small>${o.detalhe ? html`<p>${o.detalhe}</p>` : ''}</li>`)}</ul>`, { sub: falhas.length > 3 ? `3 mais novas de ${n(falhas.length)}` : null }) : ''}
   ${cartao('Todas as automações', tabelaH('autos', cols, l, est.tabs?.autos || {}, { por: 20, vazioT: 'Nenhuma automação com esses filtros.' }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` })}
-  ${dobras([['ocorr', 'Tudo o que já rodou', `${n(soma(oc, 'n'))} execuções no período`, cartao('Tudo o que já rodou', tabelaH('ocorr', colsOc, oc, est.tabs?.ocorr || {}, { por: 20, vazioT: 'Nenhuma execução registrada neste período.' }), { nota: 'As do banco de dados vêm somadas por dia. Dos agentes, só a última execução antes de 16/12 ficou guardada; de lá para cá a lista cresce quatro vezes ao dia, e as que rodam a cada poucos minutos entram por amostra.' })], ['feito', 'O que saiu em cada dia', 'leads, mensagens, reuniões', feito(per)]])}`;
+  ${dobras([['ocorr', 'Tudo o que já rodou', `${n(soma(oc, 'n'))} execuções no período`, cartao('Tudo o que já rodou', tabelaH('ocorr', colsOc, oc, est.tabs?.ocorr || {}, { por: 20, vazioT: 'Nenhuma execução registrada neste período.' }), { nota: 'As do banco de dados vêm somadas por dia. Cada agente grava aqui as tarefas de uma vez só que terminou e toda falha; execução normal de tarefa que se repete não entra.' })], ['feito', 'O que saiu em cada dia', 'leads, mensagens, reuniões', feito(per)]])}`;
 }
 // O resultado do trabalho, dia por dia, para saber se as automações estão rendendo.
 function feito(per) {
