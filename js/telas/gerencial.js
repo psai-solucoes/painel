@@ -1,6 +1,6 @@
 import { D, formato, FAIXAS } from '../dados.js';
 import { html, n, pct, pt, brl, dur, mediana, conta, quando, csv, TRACO, plural } from '../util.js';
-import { cabeca, kpis, cartao, colunas, tabelaH, vazio, dobras } from '../pecas.js';
+import { cabeca, kpis, cartao, colunas, tabelaH, vazio, dobras, ic } from '../pecas.js';
 import { est, ir, periodo, dentro, diasDe, passa, comTestes } from '../filtros.js';
 import { soma, fatos } from '../contas.js';
 import { overview } from './overview.js';
@@ -14,7 +14,13 @@ export const busca = 'Buscar campanha, criativo ou lead';
 const ABAS = { '': ['Visão geral', 'Os números do período, do anúncio até a venda.'], campanhas: ['Campanhas', 'Quanto cada campanha custa e o que ela traz.'], criativos: ['Criativos', 'Qual anúncio ou post traz lead e diagnóstico.'], meta: ['Eventos da Meta', 'O que o sistema avisa para a Meta aprender quem é um bom lead.'] };
 const aba = () => (ABAS[est.aba] ? est.aba : '');
 export const nome = () => ABAS[aba()][0];
-export const topo = () => cabeca(...ABAS[aba()]);
+export const topo = () => cabeca(...ABAS[aba()], aba() === 'criativos' ? acessos() : '');
+// Na tela Criativos: atalhos para ver as peças. Os endereços vêm da tela Links (banco), para não ficarem no código público.
+function acessos() {
+  const ach = (nome) => D.links.find((l) => l.nome === nome)?.url, ger = ach('Gerenciador de anúncios'), pasta = ach('Vídeos gravados');
+  const l = [[ger?.replace('/manage/campaigns', '/manage/ads'), 'Ver criativos na Meta', 'Abre os anúncios no Gerenciador da Meta (pede login)'], [pasta, 'Pasta dos vídeos', 'Abre a pasta do Google Drive com os vídeos gravados']].filter(([u]) => u);
+  return l.map(([u, t, d]) => html`<a class="bt2" href="${u}" target="_blank" rel="noopener" title="${d}">${ic('elo')}${t}</a>`);
+}
 
 // As visitas ao formulário e os leads que saíram delas entram juntos, com os mesmos filtros.
 export function base(per = periodo()) {

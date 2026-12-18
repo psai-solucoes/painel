@@ -1,7 +1,7 @@
 // Workflows: o mapa da operação, para navegar como num quadro. Os textos e as posições do mapa moram no banco e só
 // chegam depois da entrada; aqui fica apenas como desenhar. Os números mudam sozinhos quando algo muda no banco.
 import { pedir, ouvir } from '../api.js';
-import { html, bruto, pinta, $, $$, n, dm, dia, hora } from '../util.js';
+import { html, bruto, pinta, $, $$, n, dm, dia, hora, avisar } from '../util.js';
 import { ic } from '../pecas.js';
 
 export const facetas = [], base = () => [], semBarra = true;
@@ -19,22 +19,25 @@ let M = null, V = null, aoVivo = false, falhou = false, desliga = null, limpa = 
 let raiz, tela, mundo, det, aberta = null;
 
 /* ── leitura ── */
-async function ler() {
-  const v = ++conta, r = raiz;
+// forca: o sócio pediu no botão Atualizar; lê também o desenho do mapa, mesmo sem aviso de mudança.
+async function ler(forca) {
+  const v = ++conta, r = raiz; if (forca) girando(true);
   try {
     const novo = await pedir('rpc/psai_workflows');
     let mapa = M;
-    if (!M || M.em !== novo.mapa_em) { const [l] = await pedir('workflows_mapa?select=dados,atualizado_em&id=eq.1'); if (l) mapa = { ...l.dados, em: novo.mapa_em }; }
+    if (forca || !M || M.em !== novo.mapa_em) { const [l] = await pedir('workflows_mapa?select=dados,atualizado_em&id=eq.1'); if (l) mapa = { ...l.dados, em: novo.mapa_em }; }
     if (v !== conta || r !== raiz || !raiz) return;
     if (!mapa) throw new Error('sem mapa');
     const trocou = mapa !== M; M = mapa; V = novo; falhou = false;
     if (trocou || !mundo) desenha(); else pintaVivo();
+    if (forca) avisar('Workflows atualizados');
   } catch (e) {
     if (v !== conta || r !== raiz || !raiz || e.message === 'sem sessão') return;
-    falhou = true;
+    falhou = true; if (forca && mundo) avisar('Sem conexão. Mostrando os últimos números lidos.');
     if (mundo) pintaVivo(); else pinta($('.wf-palco', raiz), html`<div class="vazio alto"><b>Não deu para ler o mapa.</b><p>Confira a internet e tente de novo.</p><button type="button" class="bt" data-wf="reler">Tentar de novo</button></div>`);
-  }
+  } finally { if (forca) girando(false); }
 }
+const girando = (on) => { const b = raiz && $('.wf-at', raiz); if (!b) return; b.dataset.gira = on; b.disabled = on; $('span', b).textContent = on ? 'Atualizando...' : 'Atualizar workflows'; };
 // Vários avisos seguidos viram uma leitura só.
 const mudou = () => { if (!junta) junta = setTimeout(() => { junta = 0; if (raiz) ler(); }, 1500); };
 const liga = () => { desliga ??= ouvir('painel-workflows', mudou, (v) => { aoVivo = v; pintaHora(); }); };
@@ -42,7 +45,7 @@ const solta = () => { desliga?.(); desliga = null; aoVivo = false; clearTimeout(
 
 export function montar(el) {
   raiz = el; limpa = new AbortController();
-  pinta(el, html`<div class="wf"><header class="wf-topo"><h1>Workflows</h1><nav class="seg" role="group" aria-label="Ir para uma parte do mapa"></nav></header><div class="wf-palco"><p class="wf-espera">Abrindo o mapa...</p></div></div>`);
+  pinta(el, html`<div class="wf"><header class="wf-topo"><h1>Workflows</h1><nav class="seg" role="group" aria-label="Ir para uma parte do mapa"></nav><button type="button" class="bt2 wf-at" data-wf="atualiza" title="Ler o mapa e os números de novo agora">${ic('gira')}<span>Atualizar workflows</span></button></header><div class="wf-palco"><p class="wf-espera">Abrindo o mapa...</p></div></div>`);
   el.addEventListener('click', clique, { signal: limpa.signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) solta(); else liga(); }, { signal: limpa.signal });
   if (M && V) desenha();
@@ -162,7 +165,7 @@ function gestos() {
 }
 function clique(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.wf === 'reler') return ler();
+  if (b.dataset.wf === 'reler' || b.dataset.wf === 'atualiza') return ler(true);
   if (!tela) return;
   if (b.dataset.ir) return abre(b.dataset.ir, true);
   if (b.dataset.v && b.closest('.seg')) { fecha(); return vista(b.dataset.v); }

@@ -21,7 +21,9 @@ export const ic = (k) => _b(`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] 
 export const LOGO = _b('<svg class="logo" viewBox="0 0 214 62" preserveAspectRatio="xMinYMid slice" role="img" aria-label="PSAI"><defs><linearGradient id="marca" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1fa8e8"/><stop offset=".5" stop-color="#2f5bff"/><stop offset="1" stop-color="#7a45f0"/></linearGradient></defs><rect class="l1" y="41" width="16.5" height="20" rx="3.8"/><rect class="l2" x="20" y="28" width="16.5" height="33" rx="3.8"/><rect class="l3" x="40" y="14.5" width="16.5" height="46.5" rx="3.8"/><circle class="l3 lb" cx="48.3" cy="5.8" r="5.7"/><text x="70" y="58.5">PSAI</text></svg>');
 
 // Título e, embaixo, a pergunta que a tela responde.
-export const cabeca = (titulo, explica, dir) => html`<header class="cab"><div><h1>${titulo}</h1><p class="sobre">${explica}</p></div>${dir ? html`<div class="cab-d">${dir}</div>` : ''}</header>`;
+// Toda tela tem, à direita do título, o botão que lê os dados de novo na hora.
+export const atualiza = (rot = 'Atualizar') => html`<button type="button" class="bt2 bt-at" data-acao="atualizar" title="Ler os dados de novo agora">${ic('gira')}<span>${rot}</span></button>`;
+export const cabeca = (titulo, explica, dir) => html`<header class="cab"><div><h1>${titulo}</h1><p class="sobre">${explica}</p></div><div class="cab-d">${dir || ''}${atualiza()}</div></header>`;
 export const abas = (lista, ativa, rotulo) => html`<nav class="abas" aria-label="${rotulo}">${lista.map(([k, t, u]) => html`<a href="${u}" ${k === ativa ? _b('aria-current="page"') : ''}>${t}</a>`)}</nav>`;
 export const segmento = (lista, ativa, rotulo) => html`<nav class="seg" aria-label="${rotulo}">${lista.map(([k, t, u, i]) => html`<a href="${u}" ${k === ativa ? _b('aria-current="page"') : ''}>${ic(i)}${t}</a>`)}</nav>`;
 

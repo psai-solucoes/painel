@@ -39,7 +39,7 @@ function menu() {
 // Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
 const cores = () => html`<div class="cores" role="group" aria-label="Cor da página">${[['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua']].map(([k, t, i]) => html`<button type="button" data-acao="tema" data-v="${k}" title="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-label="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-pressed="${(document.documentElement.dataset.tema === 'escuro') === (k === 'escuro')}">${ic(i)}<span>${t}</span></button>`)}</div>`;
 const sinc = () => (lendo ? 'Atualizando...' : falhou ? 'Sem conexão, tentar de novo' : D.em ? `Atualizado às ${hora(D.em)}` : 'Aguardando');
-const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc(); s.parentElement.dataset.gira = lendo; } };
+const marcaSinc = () => { const s = $('#sinc'); if (s) { s.textContent = sinc(); s.parentElement.dataset.gira = lendo; } for (const b of $$('.bt-at')) { b.dataset.gira = lendo; b.disabled = lendo; const t = $('span', b); if (t) t.textContent = lendo ? 'Atualizando...' : 'Atualizar'; b.title = !lendo && D.em ? `Atualizado às ${hora(D.em)}. Clique para ler de novo.` : 'Ler os dados de novo agora'; } };
 
 let linhasAgora = [];
 function filtrar() { const t = tela(); return t.base().filter((x) => passa(x, t.facetas)); }
