@@ -25,7 +25,9 @@ export function soma(xs, inv) {
 }
 // Página a página: quantos chegaram e quantos pararam nela. Quem é de fora do perfil sai por regra, não por desistência.
 export function evasao(fichas, form) {
-  const telas = form?.ver?.telas || [], anda = fichas.filter((x) => x.sit !== 'agora');
+  // Só entram as visitas com as telas na mesma ordem da versão atual (em 18/12 o contato passou para a 1ª tela do anti-curioso).
+  const telas = form?.ver?.telas || [], ordem = (v) => v?.telas?.map((t) => t.nome).join('|'), atual = ordem(form?.ver);
+  const anda = fichas.filter((x) => x.sit !== 'agora' && (!x.ver || ordem(x.ver) === atual));
   return telas.map((t, i) => { const ch = anda.filter((x) => x.nivel >= i), p = ch.filter((x) => x.nivel === i && !['concluiu', 'fora'].includes(x.sit)).length; return { i, titulo: t.titulo, capa: i === 0 && !!form.temCapa, chegaram: ch.length, pararam: p, queda: pct(p, ch.length) }; });
 }
 export const fatos = (l) => html`<dl class="fatos">${l.filter(Boolean).map(([k, v, d]) => html`<div><dt>${k}</dt><dd>${typeof v === 'number' ? n(v) : v ?? TRACO}</dd>${d || ''}</div>`)}</dl>`;
