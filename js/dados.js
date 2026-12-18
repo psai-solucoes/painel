@@ -119,7 +119,7 @@ export async function carregar() {
   for (const v of versoes) {
     const perguntas = new Map(), telas = [];
     for (const p of v.definicao?.pages || []) {
-      telas.push({ nome: p.name, titulo: p.title || (p.name === 'capa' ? 'Capa' : maiuscula(p.name)) });
+      telas.push({ nome: p.name, titulo: (p.title || '').replace(/==/g, '') || (p.name === 'capa' ? 'Capa' : maiuscula(p.name)) }); // ==palavra== é só o destaque do formulário
       const desce = (es) => { for (const e of es || []) { if (e.elements) desce(e.elements); else if (e.type !== 'html' && e.visible !== false && !/^(wpp|consentimento)/.test(e.name)) perguntas.set(e.name, { nome: e.name, titulo: e.title || e.name, tipo: e.type, tela: p.name, opcoes: (e.choices || []).map((c) => (typeof c === 'object' ? { v: c.value, t: c.text || c.value } : { v: c, t: c })) }); } };
       desce(p.elements);
     }
