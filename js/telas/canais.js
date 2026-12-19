@@ -64,20 +64,6 @@ function quadroFila() {
     { sub: html`leads criados até <b>${data}</b>${x.hoje ? ' (hoje)' : ''}`, nota: `${lista === 'total' ? 'Total conta todos os leads da base: na fila, já chamados, em conversa, com reunião e perdidos.' : `Na fila está quem foi aprovado e ainda não recebeu a primeira mensagem, além de quem veio da campanha e espera contato.${x.hoje ? '' : ' A fila é a de agora, só com os leads criados até essa data.'}`} A data é o último dia do período escolhido na tela; o início do período e os outros filtros não mudam este quadro. Campanha é quem veio de anúncio e deixou o número no formulário, mesmo sem terminar; o estado dele sai do DDD. Região é SC, PE ou PB; fora é o resto do Brasil. Vaga é vaga aberta publicada. Leads de teste ficam de fora.` });
 }
 
-// Teste pedido pelo Anderson em 19/12: 3 dias seguidos com 80 leads novos, aprovados e com WhatsApp.
-export const TESTE_DIAS = ['2026-12-19', '2026-12-20', '2026-12-21'];
-export function entradaPorDia(h = hoje()) {
-  const ls = D.leads.filter((l) => !l.teste && !l.formulario && l.dia), conta1 = (nome, d) => { const a = d.filter((l) => Number(l.aprovado_por_pedro) === 1), w = a.filter((l) => l.whatsapp_publico); return { nome, achados: d.length, aprov: a.length, wa: w.length, fila: w.filter((l) => l.status === 'novo' && !l.alcDia && !Number(l.opt_out)).length }; };
-  const um = (d) => ({ ...conta1(d, ls.filter((l) => l.dia === d)), falta: Math.max(0, META_DIA - ls.filter((l) => l.dia === d && Number(l.aprovado_por_pedro) === 1 && l.whatsapp_publico).length) });
-  return { teste: TESTE_DIAS.map((d) => ({ ...um(d), fase: d > h ? 'vem' : d === h ? 'hoje' : 'foi' })), dias: [...new Set([...ls.map((l) => l.dia), ...TESTE_DIAS.filter((d) => d <= h)])].sort().reverse().map(um) };
-}
-function quadroEntrada() {
-  const { teste, dias } = entradaPorDia(), pc = (x) => Math.min(100, Math.round((x.wa / META_DIA) * 100));
-  const fala = (x) => (x.fase === 'vem' ? 'ainda não começou' : !x.falta ? 'meta batida' : x.fase === 'hoje' ? `${x.falta === 1 ? 'falta' : 'faltam'} ${n(x.falta)}, dia em andamento` : `${x.falta === 1 ? 'faltou' : 'faltaram'} ${n(x.falta)}`);
-  const cs = [{ k: 'nome', t: 'Dia', padrao: 'desc', v: (x) => x.nome, c: (x) => html`<b>${dm(x.nome)}</b> <span class="sub">${DS[semana(x.nome)]}</span>` }, { ...num('wa', 'Com WhatsApp'), c: (x) => html`<b>${n(x.wa)}</b>` }, { k: 'meta', t: `Da meta de ${META_DIA}`, num: 1, v: (x) => x.wa, c: (x) => `${Math.round((x.wa / META_DIA) * 100)}%` }, num('achados', 'Achados'), num('aprov', 'Aprovados'), num('fila', 'Ainda na fila')];
-  return cartao(`Leads novos por dia: meta de ${META_DIA} com WhatsApp`, html`<div class="meta-k">${teste.map((x) => html`<div><span>${dm(x.nome)}, ${DS[semana(x.nome)]}</span><strong>${x.fase === 'vem' ? TRACO : `${n(x.wa)} de ${META_DIA}`}</strong><small>${fala(x)}</small><div class="trilho"><i style="width:${pc(x)}%"></i></div></div>`)}</div><h3 class="meio">Todos os dias</h3>${tabelaH('entrada', cs, dias, est.tabs?.entrada || {}, { por: 7 })}`, { sub: `teste de ${dm(TESTE_DIAS[0])} a ${dm(TESTE_DIAS.at(-1))}`, nota: 'Conta no dia em que o lead entrou no sistema, pelo horário de Brasília. Vale para a meta o lead que nós achamos, aprovado e com WhatsApp. Leads de campanha e de teste ficam de fora. Não muda com o período e os filtros.' });
-}
-
 let ultimo = null;
 export function corpo(xs) {
   const per = periodo(), l = xs.filter(ehLead), inv = gasto(per), N = soma(xs, inv), A = per.antes ? base(per.antes).filter((x) => passa(x, facetas)) : [], a = A.filter(ehLead);
@@ -90,7 +76,6 @@ export function corpo(xs) {
   const series = GRUPOS.map((g) => ({ t: g, cor: corDe(g), v: dias.soma(l.filter((x) => grupo(x) === g).map((x) => [x.alcDia])) })).filter((s) => s.v.some(Boolean));
   const cs = cols('Canal'); ultimo = { cs, ls };
   return html`${quadroFila()}
-  ${quadroEntrada()}
   ${kpis([
     { r: 'Leads alcançados', v: n(l.length), d: delta(l.length, al?.length), s: ativos ? `média de ${n(l.length / ativos)} por dia` : `${n(fila)} na fila`, linha: porDia },
     { r: 'Conversaram', v: pt(pct(N.falou, N.leads)), s: `${n(N.falou)} de ${n(N.leads)} alcançados` },
