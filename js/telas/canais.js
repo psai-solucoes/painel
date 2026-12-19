@@ -1,6 +1,6 @@
 // Canais: por qual método cada lead foi alcançado, quantos por dia e quanto cada canal converte.
 import { D } from '../dados.js';
-import { html, n, pct, pt, brl, dur, dm, semana, conta, mediana, csv, plural, TRACO } from '../util.js';
+import { html, n, pct, pt, brl, dur, dm, semana, conta, mediana, csv, plural, hoje, TRACO } from '../util.js';
 import { cabeca, kpis, cartao, barras, colunas, funil, tabelaH, delta, vazio, dobras } from '../pecas.js';
 import { est, periodo, dentro, diasDe, passa, comTestes, ativos as filtrosAtivos } from '../filtros.js';
 import { ehLead, soma } from '../contas.js';
@@ -33,22 +33,43 @@ const monta = (xs, inv, f) => [...new Set([...xs.map(f), ...inv.map(f)])].map((k
 // Fila de hoje por prioridade: a hierarquia do playbook dos SDRs (seção 4, Anderson, 14/12). Mudou a ordem lá, muda aqui.
 // Região é o estado de um sócio. Cada lead cai num nível só: quem é de SC, PE ou PB nos níveis da região; o resto, nos do rodízio.
 const REGIOES = ['SC', 'PE', 'PB'], FORA = 'Fora', META_DIA = 80;
-export const NIVEIS = [['Marketing com vaga', 'na região'], ['Qualquer ramo com vaga', 'na região'], ['Marketing com vaga', 'fora da região (rodízio)'], ['Marketing sem vaga', 'na região'], ['Qualquer ramo sem vaga', 'na região'], ['Qualquer ramo com vaga', 'fora da região (rodízio)'], ['Resto: sem vaga', 'fora da região (rodízio)']];
+export const NIVEIS = [['Marketing com vaga', 'na região'], ['Qualquer ramo com vaga', 'na região'], ['Marketing com vaga', 'fora da região (rodízio)'], ['Marketing sem vaga', 'na região'], ['Qualquer ramo sem vaga', 'na região'], ['Qualquer ramo com vaga', 'fora da região (rodízio)'], ['Empresas de fora de SC, PE e PB e sem vaga aberta publicada', 'rodízio entre os SDRs']];
 export function nivelFila(l) {
   const mkt = /marketing|publicidade|propaganda|comunica/i.test(l.segmento || ''), vaga = l.estrategia_abordagem === 'vaga_aberta';
   return REGIOES.includes(l.uf) ? (vaga ? (mkt ? 1 : 2) : mkt ? 4 : 5) : vaga ? (mkt ? 3 : 6) : 7;
 }
 export const naFila = () => D.leads.filter((l) => !l.teste && l.status === 'novo' && Number(l.aprovado_por_pedro) === 1 && !Number(l.opt_out) && !l.alcDia);
+// Campanha: quem veio de anúncio e deixou o número no formulário, completo ou não. Espera até a nossa primeira mensagem.
+export const deCampanha = () => D.leads.filter((l) => !l.teste && l.formulario && l.pago && l.fone);
+const espera = (l) => l.nivel === 0 && !l.perdido && !Number(l.opt_out);
+// O formulário não pergunta o estado: sem ele, vale o DDD do número.
+const UF_DDD = { 47: 'SC', 48: 'SC', 49: 'SC', 81: 'PE', 87: 'PE', 83: 'PB' }, ufDe = (l) => l.uf || (l.formulario && UF_DDD[String(l.fone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 2)]) || null;
 const contaFila = (d) => ({ leads: d.length, wa: d.filter((l) => l.whatsapp_publico).length, email: d.filter((l) => !l.whatsapp_publico && l.email_publico).length, nada: d.filter((l) => !l.whatsapp_publico && !l.email_publico).length });
 export function filaPorNivel() {
-  const todos = naFila(), linha = (d) => ({ ...contaFila(d), ...Object.fromEntries([...REGIOES, FORA].map((r) => [r, contaFila(d.filter((l) => (REGIOES.includes(l.uf) ? l.uf : FORA) === r))])) });
-  return { niveis: NIVEIS.map(([nome, sub], i) => ({ nivel: i + 1, nome, sub, ...linha(todos.filter((l) => nivelFila(l) === i + 1)) })), total: { nome: 'Total', ...linha(todos) } };
+  const todos = naFila(), linha = (d) => ({ ...contaFila(d), ...Object.fromEntries([...REGIOES, FORA].map((r) => [r, contaFila(d.filter((l) => (REGIOES.includes(ufDe(l)) ? ufDe(l) : FORA) === r))])) });
+  const camp = deCampanha(), esperam = camp.filter(espera);
+  const campanha = { nivel: 0, nome: 'Campanha', sub: camp.length ? `${camp.length === 1 ? '1 deixou' : `${n(camp.length)} deixaram`} o número, ${n(camp.length - esperam.length)} já ${camp.length - esperam.length === 1 ? 'chamado' : 'chamados'}` : 'ninguém deixou o número ainda', ...linha(esperam) };
+  return { campanha, prospeccao: contaFila(todos), niveis: NIVEIS.map(([nome, sub], i) => ({ nivel: i + 1, nome, sub, ...linha(todos.filter((l) => nivelFila(l) === i + 1)) })), total: { nome: 'Total', ...linha([...esperam, ...todos]) } };
 }
 function quadroFila() {
-  const { niveis, total } = filaPorNivel(), reg = (r, t) => ({ k: r, t, num: 1, v: (x) => x[r].leads, c: (x) => (x[r].leads ? html`${n(x[r].leads)}<small class="abaixo">${n(x[r].wa)} com WhatsApp</small>` : TRACO) });
-  const cs = [{ k: 'nivel', t: 'Prioridade', padrao: 'asc', v: (x) => x.nivel, c: (x) => html`<b>${x.nivel}. ${x.nome}</b><small class="abaixo">${x.sub}</small>` }, num('leads', 'Na fila'), { ...num('wa', 'Com WhatsApp'), c: (x) => html`<b>${n(x.wa)}</b>` }, num('email', 'Só e-mail'), num('nada', 'Sem os dois'), reg('SC', 'SC'), reg('PE', 'PE'), reg('PB', 'PB'), reg(FORA, 'Fora')];
-  const dura = (total.wa / META_DIA).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-  return cartao('Fila de leads por prioridade', html`${tabelaH('fila', cs, niveis, est.tabs?.fila || {}, { total })}<p class="meta-p">A fila tem <b>${plural(total.wa, 'lead', 'leads')} com WhatsApp</b>. Na meta de ${META_DIA} por dia, isso dá para <b>${dura} ${total.wa / META_DIA >= 2 ? 'dias' : 'dia'}</b>.</p>`, { sub: 'agora, sem contar o período e os filtros', nota: 'Leads aprovados que ainda não receberam a primeira mensagem, na ordem em que os SDRs chamam. Região é SC, PE ou PB; fora é o resto do Brasil. Vaga é vaga aberta publicada. "Sem os dois" vai por direct do Instagram ou LinkedIn. Leads de teste ficam de fora.' });
+  const { campanha, prospeccao, niveis, total } = filaPorNivel(), reg = (r, t) => ({ k: r, t, num: 1, v: (x) => x[r].leads, c: (x) => (x[r].leads ? html`${n(x[r].leads)}<small class="abaixo">${n(x[r].wa)} com WhatsApp</small>` : TRACO) });
+  const cs = [{ k: 'nivel', t: 'Prioridade', padrao: 'asc', v: (x) => x.nivel, c: (x) => html`<b>${x.nivel ? `${x.nivel}. ` : ''}${x.nome}</b><small class="abaixo">${x.sub}</small>` }, num('leads', 'Na fila'), { ...num('wa', 'Com WhatsApp'), c: (x) => html`<b>${n(x.wa)}</b>` }, num('email', 'Só e-mail'), num('nada', 'Sem os dois'), reg('SC', 'SC'), reg('PE', 'PE'), reg('PB', 'PB'), reg(FORA, 'Fora')];
+  const dura = (prospeccao.wa / META_DIA).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  return cartao('Fila de leads por prioridade', html`${tabelaH('fila', cs, [campanha, ...niveis], est.tabs?.fila || {}, { total })}<p class="meta-p">Sem contar a campanha, a fila tem <b>${plural(prospeccao.wa, 'lead', 'leads')} com WhatsApp</b>. Na meta de ${META_DIA} por dia, isso dá para <b>${dura} ${prospeccao.wa / META_DIA >= 2 ? 'dias' : 'dia'}</b>.</p>`, { sub: 'agora, sem contar o período e os filtros', nota: 'Leads que ainda não receberam a primeira mensagem, na ordem em que os SDRs chamam. Campanha é quem veio de anúncio e deixou o número no formulário, mesmo sem terminar; o estado dele sai do DDD. Os níveis 1 a 7 são os leads que nós achamos e aprovamos. Região é SC, PE ou PB; fora é o resto do Brasil. Vaga é vaga aberta publicada. "Sem os dois" vai por direct do Instagram ou LinkedIn. Leads de teste ficam de fora.' });
+}
+
+// Teste pedido pelo Anderson em 19/12: 3 dias seguidos com 80 leads novos, aprovados e com WhatsApp.
+export const TESTE_DIAS = ['2026-12-19', '2026-12-20', '2026-12-21'];
+export function entradaPorDia(h = hoje()) {
+  const ls = D.leads.filter((l) => !l.teste && !l.formulario && l.dia), conta1 = (nome, d) => { const a = d.filter((l) => Number(l.aprovado_por_pedro) === 1), w = a.filter((l) => l.whatsapp_publico); return { nome, achados: d.length, aprov: a.length, wa: w.length, fila: w.filter((l) => l.status === 'novo' && !l.alcDia && !Number(l.opt_out)).length }; };
+  const um = (d) => ({ ...conta1(d, ls.filter((l) => l.dia === d)), falta: Math.max(0, META_DIA - ls.filter((l) => l.dia === d && Number(l.aprovado_por_pedro) === 1 && l.whatsapp_publico).length) });
+  return { teste: TESTE_DIAS.map((d) => ({ ...um(d), fase: d > h ? 'vem' : d === h ? 'hoje' : 'foi' })), dias: [...new Set([...ls.map((l) => l.dia), ...TESTE_DIAS.filter((d) => d <= h)])].sort().reverse().map(um) };
+}
+function quadroEntrada() {
+  const { teste, dias } = entradaPorDia(), pc = (x) => Math.min(100, Math.round((x.wa / META_DIA) * 100));
+  const fala = (x) => (x.fase === 'vem' ? 'ainda não começou' : !x.falta ? 'meta batida' : x.fase === 'hoje' ? `${x.falta === 1 ? 'falta' : 'faltam'} ${n(x.falta)}, dia em andamento` : `${x.falta === 1 ? 'faltou' : 'faltaram'} ${n(x.falta)}`);
+  const cs = [{ k: 'nome', t: 'Dia', padrao: 'desc', v: (x) => x.nome, c: (x) => html`<b>${dm(x.nome)}</b> <span class="sub">${DS[semana(x.nome)]}</span>` }, { ...num('wa', 'Com WhatsApp'), c: (x) => html`<b>${n(x.wa)}</b>` }, { k: 'meta', t: `Da meta de ${META_DIA}`, num: 1, v: (x) => x.wa, c: (x) => `${Math.round((x.wa / META_DIA) * 100)}%` }, num('achados', 'Achados'), num('aprov', 'Aprovados'), num('fila', 'Ainda na fila')];
+  return cartao(`Leads novos por dia: meta de ${META_DIA} com WhatsApp`, html`<div class="meta-k">${teste.map((x) => html`<div><span>${dm(x.nome)}, ${DS[semana(x.nome)]}</span><strong>${x.fase === 'vem' ? TRACO : `${n(x.wa)} de ${META_DIA}`}</strong><small>${fala(x)}</small><div class="trilho"><i style="width:${pc(x)}%"></i></div></div>`)}</div><h3 class="meio">Todos os dias</h3>${tabelaH('entrada', cs, dias, est.tabs?.entrada || {}, { por: 7 })}`, { sub: `teste de ${dm(TESTE_DIAS[0])} a ${dm(TESTE_DIAS.at(-1))}`, nota: 'Conta no dia em que o lead entrou no sistema, pelo horário de Brasília. Vale para a meta o lead que nós achamos, aprovado e com WhatsApp. Leads de campanha e de teste ficam de fora. Não muda com o período e os filtros.' });
 }
 
 let ultimo = null;
@@ -62,12 +83,13 @@ export function corpo(xs) {
   const org = l.filter((x) => !x.pago), pg = l.filter((x) => x.pago), fila = D.leads.filter((x) => ok(x) && !x.alcDia && !x.perdido).length;
   const series = GRUPOS.map((g) => ({ t: g, cor: corDe(g), v: dias.soma(l.filter((x) => grupo(x) === g).map((x) => [x.alcDia])) })).filter((s) => s.v.some(Boolean));
   const cs = cols('Canal'); ultimo = { cs, ls };
-  return html`${kpis([
+  return html`${quadroFila()}
+  ${quadroEntrada()}
+  ${kpis([
     { r: 'Leads alcançados', v: n(l.length), d: delta(l.length, al?.length), s: ativos ? `média de ${n(l.length / ativos)} por dia` : `${n(fila)} na fila`, linha: porDia },
     { r: 'Conversaram', v: pt(pct(N.falou, N.leads)), s: `${n(N.falou)} de ${n(N.leads)} alcançados` },
     { r: 'Marcaram diagnóstico', v: pt(pct(N.diag, N.leads)), s: `${n(N.diag)} de ${n(N.leads)} alcançados` },
     { r: 'Vendas', v: n(N.venda), s: plural(N.feitos, 'diagnóstico feito', 'diagnósticos feitos') }])}
-  ${quadroFila()}
   ${cartao('Leads alcançados por dia', colunas(dias.l, series), { sub: dias.semanal ? 'por semana' : 'por dia e canal', nota: `Alcançado é quem recebeu a nossa primeira mensagem ou deixou o contato no formulário. Mais ${n(fila)} estão na fila, sem contato.` })}
   ${cartao('Qual canal funciona melhor', tabelaH('canais', cs, ls, est.tabs?.canais || {}, { total: ls.length > 1 ? soDe({ nome: 'Total', ...N, levou: mediana(l.map((x) => x.t.lead_levou_min)) }) : null }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>`, nota: `${melhor ? `Quem mais marca hoje: ${melhor.nome}, ${pt(pct(melhor.diag, melhor.leads))} dos alcançados. ` : ''}Resposta automática não conta como conversa. Canal com menos de 20 leads ainda não serve para comparar.` })}
   ${dobras([
