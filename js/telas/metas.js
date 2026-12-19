@@ -1,6 +1,6 @@
 // Metas: as metas da empresa para 2027, o ritmo de vendas para chegar lá e a recompensa de cada marco. O faturamento soma as vendas registradas no CRM em 2027.
 import { D } from '../dados.js';
-import { html, bruto, reais, dia, dm, hoje } from '../util.js';
+import { html, bruto, n, plural, reais, dia, dm, hoje, difDias } from '../util.js';
 import { cabeca, cartao, kpis, selo, ic } from '../pecas.js';
 
 export const facetas = [], busca = '', semBarra = true, semPeriodo = true, semTestes = true, semLeads = true;
@@ -86,6 +86,27 @@ function quadroMeses(r, t) {
   return cartao('Mês a mês', html`<div class="meta-tab"><table><thead><tr><th>Mês</th><th>Meta</th><th>Vendido</th><th>Acumulado</th><th>Esperado até o fim do mês</th><th>Situação</th></tr></thead><tbody>${linhas.map((x) => html`<tr ${x.i === r.m && !r.depois ? bruto('aria-current="true"') : ''}><td>${x.nome}</td><td>${rs(x.meta)}</td><td>${x.vendido ? reais(x.vendido) : '–'}</td><td>${reais(x.acum)}</td><td>${rs(x.esperado)}</td><td>${x.i === r.m && !r.antes && !r.depois ? (r.faltaMes ? html`<span class="selo" data-tom="neutro">Em andamento, faltam ${rs(r.faltaMes)}</span>` : selo('Meta do mês batida', 'Concluiu')) : x.passou ? (x.dif >= 0 ? selo('No ritmo', 'Concluiu') : html`<span class="selo" data-tom="alerta">${rs(-x.dif)} atrás</span>`) : html`<span class="meta-q">a vir</span>`}</td></tr>`)}</tbody></table></div>`, { sub: `meta de ${rs(r.plano)} por mês para fechar ${reais(ALVO)}`, nota: `A meta do mês atual e dos próximos se ajusta sozinha: se um mês vender menos, o que faltou é dividido entre os meses que sobram.${t.valor ? '' : ' Digite o valor médio de uma venda no quadro acima para ver quantas vendas cada valor representa.'}` });
 }
 
+// Meta só de janeiro de 2027: leads que chegaram pelos anúncios. Mesma conta da tela Campanhas: lead do formulário com campanha, no dia em que entrou (horário de Brasília).
+export const META_LEADS = { de: `${ANO}-01-01`, ate: `${ANO}-01-31`, alvo: 50 };
+export function leadsDeCampanha(h = hoje()) {
+  const { de, ate, alvo } = META_LEADS, total = D.leads.filter((l) => !l.teste && l.formulario && l.pago && l.dia >= de && l.dia <= ate).length;
+  const antes = h < de, depois = h > ate;
+  return { total, alvo, falta: Math.max(0, alvo - total), antes, depois, dias: depois ? 0 : difDias(antes ? de : h, ate) + 1, comeca: antes ? difDias(h, de) : 0 };
+}
+function quadroLeads(x = leadsDeCampanha()) {
+  const bateu = !x.falta, q = new URLSearchParams({ p: 'livre', de: META_LEADS.de, ate: META_LEADS.ate, tipo: 'Formulário, por anúncio' });
+  const situacao = bateu ? selo('Meta batida', 'Concluiu') : x.antes ? selo('Ainda não começou') : x.depois ? html`<span class="selo" data-tom="alerta">Terminou, faltaram ${n(x.falta)}</span>` : selo('Em andamento');
+  const blocos = [
+    ['Meta', n(x.alvo), 'leads vindos de campanhas'],
+    ['Já entraram', n(x.total), x.antes ? `conta a partir de ${dm(META_LEADS.de)}/${ANO}` : `${pc(x.total, x.alvo)}% da meta`],
+    [x.depois ? 'Faltaram' : 'Faltam', n(x.falta), bateu ? 'meta batida' : x.falta === 1 ? 'lead' : 'leads'],
+    ['Dias restantes', n(x.dias), x.antes ? `janeiro inteiro. Começa em ${plural(x.comeca, 'dia', 'dias')}` : x.depois ? 'janeiro terminou' : 'contando hoje'],
+  ];
+  return cartao(`Leads de campanhas em janeiro de ${ANO}`, html`<div class="meta-k">${blocos.map(([a, b, c]) => html`<div><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`)}</div>
+    <div class="meta-t"><div class="trilho g"><i style="width:${pc(x.total, x.alvo)}%"></i></div></div>
+    <p class="meta-p">${situacao}</p>`, { sub: html`<a href="#/crm?${q}">Ver esses leads no CRM</a>`, nota: `Meta só de janeiro. Conta sozinho os leads do formulário que vieram de anúncio e entraram de ${dm(META_LEADS.de)} a ${dm(META_LEADS.ate)}, como na tela Campanhas. Prospecção dos SDRs, quem chegou fora de anúncio e leads de teste ficam de fora.` });
+}
+
 export function corpo() {
   const f = faturamento(), r = ritmo(f), t = ticket(), comecou = !r.antes, prox = MARCOS.find((m) => f.total < m.v);
   const sub = (v) => (comecou ? `${pc(v, ALVO)}% da meta` : `conta a partir de 01/01/${ANO}`);
@@ -95,6 +116,7 @@ export function corpo() {
     { r: METAS[0].t, v: reais(f.total), s: `de ${reais(ALVO)}. ${sub(f.total)}`, u: '#/crm?p=tudo&etapa=Venda' },
     ...METAS.slice(1).map((m) => ({ r: m.t, v: 'Sem medição', s: `meta de ${reais(m.alvo)}: ${m.s}. O painel ainda não tem esse número` })),
   ])}
+  ${quadroLeads()}
   ${quadroRitmo(f, r, t)}
   ${cartao(`Faturamento ${ANO}`, html`${trilha}<p class="meta-p">${f.vendas.length ? html`<b>${f.vendas.length} ${f.vendas.length === 1 ? 'venda' : 'vendas'}</b> em ${ANO}, a última em ${dm(dia(f.ultima))}. ` : html`Nenhuma venda registrada em ${ANO} ainda. `}${prox ? html`Faltam <b>${reais(prox.v - f.total)}</b> para: ${prox.t}.` : 'Todas as recompensas conquistadas.'}</p>`, { sub: html`<a href="#/crm?p=tudo&etapa=Venda">Ver vendas no CRM</a>` })}
   ${quadroMeses(r, t)}
