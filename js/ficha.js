@@ -1,7 +1,7 @@
 // Ficha do lead (painel que abre pela direita). As ações dos sócios vêm de acoes.js.
 import { D, detalhe, FAIXAS, CANAIS, SITUACOES, REUNIAO, formato } from './dados.js';
 import { html, bruto, pinta, $, n, dur, quando, data, link, maiuscula, TRACO, reporAviso, reais } from './util.js';
-import { ic, selo, vazio, lembra } from './pecas.js';
+import { ic, selo, vazio, lembra, site, insta } from './pecas.js';
 import { texto } from './telas/formularios.js';
 import * as ac from './acoes.js';
 // O link do briefing é pessoal de cada lead: a conversa aparece, o código do link não.
@@ -10,8 +10,6 @@ const semLink = (t) => t && t.replace(/(?:https?:\/\/)?[\w.-]+\/f\/briefing\?\S+
 const dl = (l) => { const v = l.filter(([, x]) => x != null && x !== ''); return v.length ? html`<dl class="dados">${v.map(([k, x]) => html`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl>` : ''; };
 const bloco = (t, c) => (c ? html`<section class="bl"><h3>${t}</h3>${c}</section>` : '');
 const copia = (v) => (v ? html`<button type="button" class="copia" data-acao="copiar" data-v="${v}" title="Copiar">${v}${ic('copia')}</button>` : null);
-const site = (u, t) => { const h = link(u); return h ? html`<a href="${h}" target="_blank" rel="noopener noreferrer">${t || h.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 48)}${ic('fora')}</a>` : u || null; };
-const insta = (u) => { if (!u) return null; const m = /^@?([\w.]{2,30})$/.exec(u.trim()); return m ? site(`https://instagram.com/${m[1]}`, '@' + m[1]) : site(u); };
 // Observações chegam num texto corrido ("[16/12 09:12] ... | [16/12 09:33] ..."): vira uma lista por data, a mais nova em cima.
 const TAG = /\[([^\][]{0,40}?\d{1,2}\/\d{1,2}[^\][]{0,30})\]\s*/g;
 const curto = (t) => t.replace(/https?:\/\/(?:www\.)?([\w-]+(?:\.[\w-]+)+)[^\s;,)]*?(?=[\s;,)]|\.(?:\s|$)|$)/g, '$1').replace(/\s*\|\s*/g, '\n').trim();

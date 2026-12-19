@@ -80,6 +80,11 @@ export function rosca(l) {
 
 const TOM = { concluiu: 'bom', Concluiu: 'bom', parcial: 'alerta', fora: 'neutro', abandonou: 'ruim', abriu: 'neutro', agora: 'azul', quente: 'ruim', morno: 'alerta', frio: 'azul', marcada: 'bom', realizada: 'azul', ligada: 'bom', agendada: 'azul', falhou: 'ruim', concluida: 'neutro', pausada: 'alerta', cancelada: 'neutro', faltou: 'ruim', 'Sem contato': 'neutro', 'Contato feito': 'azul', 'Em conversa': 'ciano', 'Diagnóstico agendado': 'violeta', 'Diagnóstico feito': 'violeta', Proposta: 'alerta', Venda: 'bom', Perdido: 'ruim' };
 export const selo = (t, k = t) => (t ? html`<span class="selo" data-tom="${TOM[k] || 'neutro'}">${t}</span>` : TRACO);
+// Endereços da empresa: abrem em outra aba; o Instagram aceita só o nome ou o link inteiro.
+export const site = (u, t) => { const h = link(u); return h ? html`<a href="${h}" target="_blank" rel="noopener noreferrer">${t || h.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 48)}${ic('fora')}</a>` : u || null; };
+export const insta = (u) => { if (!u) return null; const m = /^@?([\w.]{2,30})$/.exec(u.trim()); return m ? site(`https://instagram.com/${m[1]}`, '@' + m[1]) : site(u); };
+export const enderecos = (l) => (l?.site || l?.instagram ? html`<span class="ag-e">${site(l.site) || ''}${insta(l.instagram) || ''}</span>` : '');
+export const enderecosTxt = (l) => [l?.site?.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), l?.instagram && (/^[\w.]{2,30}$/.test(l.instagram) ? '@' + l.instagram : l.instagram)].filter(Boolean).join(' · ');
 // Uma linha com os lembretes de uma reunião marcada: qual, quando e em que pé está.
 export const lembra = (r) => { const l = r.lembretes || [], x = l.map((a) => `${a.t}: ${a.sit}${a.motivo ? `, ${a.motivo}` : a.em ? ` ${dm(dia(a.em))} às ${hora(a.em)}` : ''}`); if (!l.some((a) => a.lembra)) x.push('Sem lembrete automático'); return html`<span class="lemb">${x.map((t) => html`<i>${t}</i>`)}</span>`; };
 export const tomDe = (k) => TOM[k] || 'neutro';

@@ -223,3 +223,7 @@ h1{font-size:32px}.card{padding:18px 16px;border-radius:24px}.janela[open]{grid-
 .cab-d{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cab-d a.bt2{text-decoration:none;color:inherit}:is(.bt-at,.wf-at)[data-gira=true] svg{animation:gira 1s linear infinite}:is(.bt-at,.wf-at):disabled{opacity:.7;cursor:progress}
 @media(max-width:640px){.cab-d{width:100%}}
 .lemb{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-size:12.5px;font-weight:400;line-height:1.4;color:var(--t2)}.lemb i{font-style:normal}
+
+/* Site e Instagram da empresa, embaixo da reunião */
+.ag-i>.ag-e{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:4px 14px;min-width:0;font-size:13px;overflow-wrap:anywhere}.ag-e a{color:var(--ac);font-weight:600}.ag-e svg{width:13px;height:13px;margin-left:4px;vertical-align:-2px}.ag-i>.ag-e~*{grid-column:3;grid-row:1/span 2}
+@media(max-width:640px){.ag-i>.ag-e~*{grid-column:2;grid-row:auto}.ag-i>.ag-e~.ag-ac{grid-column:1/-1}}
