@@ -1,7 +1,7 @@
 // Início: o que pede ação agora, as próximas reuniões e como foi a semana. Sem filtros: daqui a pessoa vai direto para a tela certa.
 import { D } from '../dados.js';
 import { html, bruto, n, hoje, somaDias, difDias, dm, semana, hora, faz, plural } from '../util.js';
-import { cabeca, cartao, kpis, funil, delta, selo, vazio, ic } from '../pecas.js';
+import { cabeca, cartao, kpis, funil, delta, selo, vazio, ic, lembra } from '../pecas.js';
 
 export const facetas = [], busca = '', semBarra = true, semPeriodo = true, semTestes = true, semLeads = true;
 export const base = () => [], planilha = () => false;
@@ -15,7 +15,7 @@ const rot = (d) => { const k = difDias(hoje(), d); return k === 0 ? 'Hoje' : k =
 function pendencias(ls, rs) {
   const ant = (a, b) => (a < b ? -1 : 1), amanha = somaDias(hoje(), 1), corte = somaDias(hoje(), -2);
   const esperam = ls.filter((l) => l.vez && !l.perdido).sort((a, b) => ant(a.ultima_resposta_lead_em || a.ult || '', b.ultima_resposta_lead_em || b.ult || '')), novos = ls.filter((l) => l.formulario && !l.nivel && !l.perdido);
-  const passou = rs.filter((r) => r.estado === 'semreg'), semConf = rs.filter((r) => r.estado === 'marcada' && r.diaInicio <= amanha && !r.confirmada_pelo_lead_em), prop = ls.filter((l) => l.status === 'horario_proposto' && !l.reuniao && !l.perdido);
+  const passou = rs.filter((r) => r.estado === 'semreg'), semConf = rs.filter((r) => r.estado === 'marcada' && r.diaInicio <= amanha && !r.confirmada), prop = ls.filter((l) => l.status === 'horario_proposto' && !l.reuniao && !l.perdido);
   const falhou = D.autos.filter((a) => a.oc.some((o) => o.falha && o.dia >= corte)), desde = esperam[0] && (esperam[0].ultima_resposta_lead_em || esperam[0].ult);
   return [
     { q: esperam.length, tom: 'ruim', t: esperam.length === 1 ? 'lead espera a nossa resposta' : 'leads esperam a nossa resposta', s: `${nomes(esperam)}${desde ? `. O mais antigo, há ${faz(desde)}` : ''}`, u: para('crm', { p: 'tudo', vez: 'Nossa resposta' }) },
@@ -39,7 +39,7 @@ export function corpo() {
   const num = (f, rotulo, s, u) => { const v = f(agora), a = f(antes); return { r: rotulo, v: n(v), d: a ? delta(v, a) : '', s, u }; };
   const falas = (p) => new Set(D.inter.filter((i) => !i.teste && i.direcao === 'recebida' && !i.automatica && p(i.dia)).map((i) => i.lead_id)).size;
   return html`<div class="duas inv"><section class="card pend"><div class="card-h"><h2>Precisa de você</h2>${pend.length ? html`<span class="sub">do mais urgente ao menos</span>` : ''}</div>${pend.length ? html`<ul>${pend.map((p) => html`<li><a href="${p.u}" data-tom="${p.tom}"><strong>${n(p.q)}</strong><span><b>${p.t}</b><small>${p.s}</small></span>${ic('seta')}</a></li>`)}</ul>` : html`<div class="vazio"><b>Tudo em dia.</b><p>Nenhum lead esperando, nenhuma reunião sem registro e nenhuma falha recente.</p></div>`}</section>
-  ${cartao('Próximas reuniões', prox.length ? html`<ul class="px">${prox.slice(0, 4).map((r) => html`<li><button type="button" data-acao="abrir" data-tipo="lead" data-id="${r.lead?.id ?? ''}" ${r.lead ? '' : bruto('disabled')}><time><b>${rot(r.diaInicio)}</b>${hora(r.inicio)}</time><span><b>${r.nome}</b><small>${r.nomeSdr}</small></span>${r.confirmada_pelo_lead_em ? selo('Confirmada', 'Concluiu') : selo('Sem confirmação', 'parcial')}</button></li>`)}</ul>` : vazio('Nenhuma reunião marcada.'), { sub: html`<a href="${para('agenda', { pa: 'prox' })}">Ver agenda</a>` })}</div>
+  ${cartao('Próximas reuniões', prox.length ? html`<ul class="px">${prox.slice(0, 4).map((r) => html`<li><button type="button" data-acao="abrir" data-tipo="lead" data-id="${r.lead?.id ?? ''}" ${r.lead ? '' : bruto('disabled')}><time><b>${rot(r.diaInicio)}</b>${hora(r.inicio)}</time><span><b>${r.nome}</b><small>${r.nomeSdr}</small>${lembra(r)}</span>${r.confirmada ? selo('Confirmada', 'Concluiu') : selo('Sem confirmação', 'parcial')}</button></li>`)}</ul>` : vazio('Nenhuma reunião marcada.'), { sub: html`<a href="${para('agenda', { pa: 'prox' })}">Ver agenda</a>` })}</div>
   <h2 class="divide">Últimos 7 dias</h2>
   ${kpis([
     num((p) => alc.filter((l) => p(l.alcDia)).length, 'Leads alcançados', 'receberam a nossa 1ª mensagem ou vieram até nós', para('canais', { p: '7d' })),

@@ -1,7 +1,7 @@
 // Ficha do lead (painel que abre pela direita). As ações dos sócios vêm de acoes.js.
 import { D, detalhe, FAIXAS, CANAIS, SITUACOES, REUNIAO, formato } from './dados.js';
 import { html, bruto, pinta, $, n, dur, quando, data, link, maiuscula, TRACO, reporAviso, reais } from './util.js';
-import { ic, selo, vazio } from './pecas.js';
+import { ic, selo, vazio, lembra } from './pecas.js';
 import { texto } from './telas/formularios.js';
 import * as ac from './acoes.js';
 // O link do briefing é pessoal de cada lead: a conversa aparece, o código do link não.
@@ -57,7 +57,7 @@ function espera() { return atual.erro ? vazio('Não deu para carregar agora.', '
 
 function resumo(l) {
   const e = atual.det?.extra || {}, t = l.t;
-  return html`${l.reunioes.map((r) => html`<section class="reu" data-tom="${r.sit}"><div><b>${r.titulo || 'Reunião de diagnóstico'}</b><span>${quando(r.inicio)}${r.duracao_min ? ` · ${n(r.duracao_min)} min` : ''}${r.sdr ? ` · ${D.nomeSdr(r.sdr)}` : ''}</span>${r.motivo_cancelamento ? html`<small>${r.motivo_cancelamento}</small>` : ''}</div>${selo(REUNIAO[r.sit] || r.situacao, r.sit)}${r.sit === 'marcada' && link(r.link_video) ? html`<a class="bt2" href="${link(r.link_video)}" target="_blank" rel="noopener noreferrer">Abrir vídeo</a>` : ''}${ac.reuniao(l, r, atual.det)}</section>`)}
+  return html`${l.reunioes.map((r) => html`<section class="reu" data-tom="${r.sit}"><div><b>${r.titulo || 'Reunião de diagnóstico'}</b><span>${quando(r.inicio)}${r.duracao_min ? ` · ${n(r.duracao_min)} min` : ''}${r.sdr ? ` · ${D.nomeSdr(r.sdr)}` : ''}</span>${r.motivo_cancelamento ? html`<small>${r.motivo_cancelamento}</small>` : ''}${r.estado === 'marcada' ? lembra(r) : ''}</div>${selo(REUNIAO[r.sit] || r.situacao, r.sit)}${r.sit === 'marcada' && link(r.link_video) ? html`<a class="bt2" href="${link(r.link_video)}" target="_blank" rel="noopener noreferrer">Abrir vídeo</a>` : ''}${ac.reuniao(l, r, atual.det)}</section>`)}
   ${ac.temNegocio(l) ? bloco('Negócio', ac.negocio(l)) : ''}
   ${bloco('Contato', dl([['Telefone', copia(l.fone)], ['E-mail', copia(l.email_publico)], ['Site', site(l.site)], ['Instagram', insta(l.instagram)], ['LinkedIn', site(l.linkedin, 'Abrir perfil')]]))}
   ${bloco('Empresa', dl([['Segmento', l.segmento], ['Cidade', [l.cidade, l.uf].filter(Boolean).join(', ')], ['Equipe', l.equipe || l.tamanho_time], ['Horas por semana na rotina', l.horas_semana], ['O que trava', l.trava], ['Prazo', l.prazo]]))}

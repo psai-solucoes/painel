@@ -1,6 +1,6 @@
 // Peças visuais usadas em todas as telas: ícones, números, barras, colunas, tabelas e filtros.
 import { est } from './filtros.js';
-import { html, bruto as _b, n, pt, pct, dm, semana, TRACO, semAcento, conta, link } from './util.js';
+import { html, bruto as _b, n, pt, pct, dm, semana, dia, hora, TRACO, semAcento, conta, link } from './util.js';
 
 const I = {
   casa: '<path d="M4.5 11 12 4.500 19.500 11v7a1.800 1.800 0 0 1-1.800 1.800H6.300A1.800 1.800 0 0 1 4.500 18v-7Z"/><path d="M10 19.500v-5h4v5"/>',
@@ -80,6 +80,8 @@ export function rosca(l) {
 
 const TOM = { concluiu: 'bom', Concluiu: 'bom', parcial: 'alerta', fora: 'neutro', abandonou: 'ruim', abriu: 'neutro', agora: 'azul', quente: 'ruim', morno: 'alerta', frio: 'azul', marcada: 'bom', realizada: 'azul', ligada: 'bom', agendada: 'azul', falhou: 'ruim', concluida: 'neutro', pausada: 'alerta', cancelada: 'neutro', faltou: 'ruim', 'Sem contato': 'neutro', 'Contato feito': 'azul', 'Em conversa': 'ciano', 'Diagnóstico agendado': 'violeta', 'Diagnóstico feito': 'violeta', Proposta: 'alerta', Venda: 'bom', Perdido: 'ruim' };
 export const selo = (t, k = t) => (t ? html`<span class="selo" data-tom="${TOM[k] || 'neutro'}">${t}</span>` : TRACO);
+// Uma linha com os lembretes de uma reunião marcada: qual, quando e em que pé está.
+export const lembra = (r) => { const l = r.lembretes || [], x = l.map((a) => `${a.t}: ${a.sit}${a.motivo ? `, ${a.motivo}` : a.em ? ` ${dm(dia(a.em))} às ${hora(a.em)}` : ''}`); if (!l.some((a) => a.lembra)) x.push('Sem lembrete automático'); return html`<span class="lemb">${x.map((t) => html`<i>${t}</i>`)}</span>`; };
 export const tomDe = (k) => TOM[k] || 'neutro';
 
 // Tabela com ordem por coluna e páginas. colunas: {k, t, v: valor para ordenar, c: célula, num, larga}

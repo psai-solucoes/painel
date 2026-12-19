@@ -15,11 +15,13 @@ const ORIGENS = { solides: 'Sólides', infojobs: 'InfoJobs', outro_site_de_vagas
 const FORMS = { checagem: 'Antes de contratar', briefing: 'Briefing da empresa', 'checagem-teste': 'Teste: Antes de contratar', 'briefing-teste': 'Teste: Briefing', 'pre-diagnostico-teste': 'Teste: Pré-diagnóstico' };
 const MET_CONVERSA = { whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Direct do Instagram', instagram_direct: 'Direct do Instagram', linkedin: 'LinkedIn', telefone: 'Telefone' };
 const MET_CODIGO = { 'email-assinatura': 'E-mail', 'ig-bio': 'Link na bio', 'ig-stories': 'Stories e posts', 'li-perfil': 'LinkedIn', 'li-post': 'LinkedIn', 'site-botao': 'Site da PSAI' };
+// Cada formato de vídeo tem o seu link para a bio (ig-video-react, ig-video-lista...).
+const metCodigo = (c) => MET_CODIGO[c] || (/^ig-video-/.test(c || '') ? 'Link na bio' : null);
 // O canal de cada visita ao formulário, pela etiqueta do link; sem etiqueta, pela página de onde a pessoa saiu.
 function metodoVisita(u, codigo, ref, fb, pago) {
   const o = String(u?.utm_source || '').toLowerCase(), m = String(u?.utm_medium || '').toLowerCase(), insta = /^(ig|instagram)/.test(o);
   if (pago) return /linkedin/.test(o) ? 'Anúncios do LinkedIn' : /google/.test(o) ? 'Anúncios do Google' : 'Anúncios da Meta';
-  if (MET_CODIGO[codigo]) return MET_CODIGO[codigo];
+  if (metCodigo(codigo)) return metCodigo(codigo);
   if (m === 'bio' || /link_?in_?bio/i.test(u?.utm_content || '')) return 'Link na bio';
   if (insta) return /^(dm|direct|outbound)$/.test(m) ? 'Direct do Instagram' : 'Stories e posts';
   if (/mail/.test(o)) return 'E-mail'; if (/whats/.test(o)) return 'WhatsApp'; if (/linkedin/.test(o) || /linkedin|lnkd/.test(ref)) return 'LinkedIn';
@@ -43,31 +45,44 @@ export const familia = (s) => { if (!s) return 'Não informado'; const t = semAc
 
 const C_LEAD = 'id,codigo_lead,empresa,nome_contato,cargo,segmento,cidade,uf,tamanho_time,site,instagram,linkedin,whatsapp_publico,telefone_e164,email_publico,nota_dor,nota_fit,nota_momento,nota_alcance,nota_total,sdr,status,etapa,opt_out,aprovado_por_pedro,estrategia_abordagem,criado_em,motivo_perda,perdido_em,ultimo_contato_em,teste,formulario_slug,parcial,origem,origem_canal,origem_codigo,campaign_id,adset_id,ad_id,equipe,papel,horas_semana,trava,prazo,pontos,faixa,qualificado,primeiro_contato_em,ultima_msg_nossa_em,ultima_resposta_lead_em,diagnostico_para,diagnostico_marcado_em,faltas,reenvios,modalidade,canal_contato,em_espera_ate,retomar_em,valor_venda,venda_em,contrato_path,contrato_nome,contrato_em';
 const C_TEMPO = 'lead_id,primeira_mensagem_em,primeira_resposta_em,min_ate_1o_contato,min_uteis_ate_1o_contato,lead_levou_min,nossa_resposta_media_min,nossa_resposta_media_util_min,enviadas,recebidas,ultima_interacao_em';
-const C_REU = 'id,lead_id,situacao,inicio,fim,duracao_min,titulo,link_video,plataforma,origem,modalidade,convidado_nome,empresa,antecedencia_horas,motivo_remarcacao,lembrete_12h_em,confirmacao_1h_em,sdr,campaign_id,marcada_em,ultima_marcacao_em,realizada_em,faltou_em,cancelada_em,briefing_respondido_em,confirmada_pelo_lead_em,vezes_remarcada,motivo_cancelamento,origem_codigo,teste,criado_em,uid,gravacao_url,transcricao_fonte';
+const C_REU = 'id,lead_id,situacao,inicio,fim,duracao_min,titulo,link_video,plataforma,origem,modalidade,convidado_nome,empresa,antecedencia_horas,motivo_remarcacao,lembrete_12h_em,confirmacao_1h_em,sdr,campaign_id,o_que_trouxe,marcada_em,ultima_marcacao_em,realizada_em,faltou_em,cancelada_em,briefing_respondido_em,confirmada_pelo_lead_em,vezes_remarcada,motivo_cancelamento,origem_codigo,teste,criado_em,uid,gravacao_url,transcricao_fonte';
 
 // O nome do anúncio termina com o código do texto (_a1, _b2). O criativo é o nome sem esse código.
 export const criativo = (a) => (a ? a.replace(/_[a-z]\d{1,2}$/i, '') : null);
 export const formato = (c) => { const t = semAcento(c); return /carross?el|carousel/.test(t) ? 'Carrossel' : /reel|video/.test(t) ? 'Vídeo' : /stor(y|ies)/.test(t) ? 'Stories' : /estatic|imagem|foto/.test(t) ? 'Imagem' : TRACO; };
 
+// Os avisos que existem de verdade para cada reunião: os automáticos da fila e os avulsos que um SDR programou.
+// Só valem os do horário atual: ao remarcar, os do horário antigo ficam para trás.
+const AVISOS = { agendou: 'Aviso de reunião marcada', agendou_sdr: 'Aviso de reunião marcada', lembrete_12h: '12 h antes', confirmacao_1h: '1 h antes' };
+const NAO_SAI = { ja_confirmada_na_hora: 'já confirmada', ja_confirmada_na_conversa: 'já confirmada na conversa', marcou_em_cima_da_hora: 'marcou em cima da hora', fora_do_horario: 'fora do horário de envio' };
+export function lembretes(r, fila, avulsos) {
+  const t = (x) => new Date(x).getTime();
+  return [...fila.filter((a) => AVISOS[a.tipo] && a.reuniao_inicio && t(a.reuniao_inicio) === t(r.inicio) && !(a.tipo === 'agendou_sdr' && a.situacao === 'cancelada')).map((a) => ({ t: AVISOS[a.tipo], lembra: !/^agendou/.test(a.tipo), em: a.enviada_em || a.enviar_em, sit: a.situacao === 'enviada' ? 'enviado' : /^(pendente|enviando|reservada)$/.test(a.situacao) ? 'programado' : a.situacao === 'cancelada' ? 'não vai sair' : 'não saiu', motivo: a.situacao === 'cancelada' ? NAO_SAI[a.motivo] || null : null })),
+    ...avulsos.filter((a) => ['agendada', 'concluida'].includes(a.situacao)).map((a) => ({ t: 'Lembrete avulso do SDR', lembra: true, em: a.proxima, sit: a.situacao === 'agendada' ? 'programado' : 'enviado', motivo: null }))]
+    .sort((a, b) => ((a.em || '') < (b.em || '') ? -1 : 1));
+}
+
 export const D = { pronto: false };
 export async function carregar() {
-  const [leads, tempos, funil, sessoes, respostas, formularios, versoes, reunioes, inter, catalogos, origens, invest, meta, sdrs, links, autos, ocorr, autoDias] = await Promise.all([
+  const [leads, tempos, funil, sessoes, respostas, formularios, versoes, reunioes, inter, catalogos, origens, invest, meta, sdrs, links, autos, ocorr, autoDias, avisos] = await Promise.all([
     tabela('psai_leads', C_LEAD, 'id'), tabela('psai_lead_tempos', C_TEMPO, 'lead_id'),
     tabela('funil_sessoes', 'sessao_id,slug,versao,versao_id,teste,criada_em,tela,tela_nome,tela_titulo,desfecho,concluida_em,deixou_whatsapp,origem_codigo,campaign_id,adset_id,ad_id,placement,dispositivo,utms', 'criada_em,sessao_id'),
     tabela('sessoes', 'id,lead_id,referrer,fbclid,atualizada_em,previa', 'id'), tabela('respostas', 'sessao_id,versao_id,dados,pontos,faixa,parcial,atualizado_em,concluido_em', 'sessao_id'),
     tabela('formularios', 'id,slug,tipo,teste,status,versao_publicada_id', 'id'), tabela('formulario_versoes', 'id,formulario_id,numero,definicao', 'id'),
     tabela('reunioes', C_REU, 'id'), tabela('interacoes', 'id,lead_id,direcao,canal,tipo,sdr,automatica,ocorrido_em,teste', 'id'),
-    tabela('catalogos', 'tipo,codigo,texto,ordem', 'tipo,codigo', '&tipo=in.(motivo_perda)'), tabela('origens', 'codigo,canal,descricao', 'codigo'),
+    tabela('catalogos', 'tipo,codigo,texto,ordem', 'tipo,codigo', '&tipo=in.(motivo_perda,o_que_trouxe)'), tabela('origens', 'codigo,canal,descricao', 'codigo'),
     tabela('investimento', 'id,data,origem_codigo,campaign_id,campanha_nome,adset_id,conjunto_nome,ad_id,anuncio_nome,valor_brl,cliques,cliques_link,impressoes,alcance,video_3s', 'id'),
     tabela('meta_fila', 'id,event_name,situacao,criado_em,enviado_em,ultimo_status,teste,lead_id', 'id'), tabela('sdrs', 'sdr,nome', 'ordem'),
-    tabela('links_uteis', 'id,grupo,nome,url,nota,ordem,interno,oculta_url', 'ordem,id', '&ativo=is.true'), tabela('automacoes', 'chave,nome,descricao,responsavel,origem,quando,situacao,proxima', 'nome,chave'),
+    tabela('links_uteis', 'id,grupo,nome,url,nota,ordem,interno,oculta_url', 'ordem,id', '&ativo=is.true'), tabela('automacoes', 'chave,nome,descricao,responsavel,origem,quando,situacao,proxima,reuniao_id', 'nome,chave'),
     tabela('automacao_ocorrencias', 'id,chave,em,ok,detalhe', 'id'), tabela('automacao_dias', 'chave,dia,ok,falha,ultima', 'dia,chave'),
+    tabela('sdr_mensagens', 'id,reuniao_id,reuniao_inicio,tipo,enviar_em,situacao,motivo,enviada_em', 'id', '&reuniao_id=not.is.null'),
   ]);
 
   const por = (l, k) => new Map(l.map((x) => [x[k], x]));
   const tTempo = por(tempos, 'lead_id'), tSes = por(sessoes, 'id'), tResp = por(respostas, 'sessao_id'), tOrig = por(origens, 'codigo'), tSdr = por(sdrs, 'sdr');
   const reuPorLead = agrupa(reunioes, (r) => r.lead_id), intPorLead = agrupa(inter, (r) => r.lead_id);
-  const motivo = new Map(catalogos.map((c) => [c.codigo, c.texto]));
+  const doCatalogo = (t) => new Map(catalogos.filter((c) => c.tipo === t).map((c) => [c.codigo, c.texto])), motivo = doCatalogo('motivo_perda'), trouxe = doCatalogo('o_que_trouxe');
+  const avisosDe = agrupa(avisos, (a) => a.reuniao_id), avulsosDe = agrupa(autos, (a) => a.reuniao_id);
   const nomeSdr = (s) => (s ? maiuscula((tSdr.get(s)?.nome || s).split(' ')[0]) : 'Sem SDR');
 
   const nomeCamp = new Map(invest.filter((i) => i.campaign_id && i.campanha_nome).map((i) => [i.campaign_id, i.campanha_nome]));
@@ -173,7 +188,7 @@ export async function carregar() {
   // Canal de cada lead: o do primeiro contato. Quem veio pelo formulário conta no dia em que deixou o contato; quem nós chamamos, no dia da primeira mensagem.
   for (const l of leads) {
     const p = (intPorLead.get(l.id) || []).filter((i) => !i.automatica).sort((a, b) => (a.ocorrido_em === b.ocorrido_em ? (a.direcao === 'enviada' ? -1 : 1) : a.ocorrido_em < b.ocorrido_em ? -1 : 1))[0], v = l.formulario ? l.fichas.at(-1) : null;
-    if (l.formulario) { l.metodo = l.pago ? (/^Anúncios/.test(v?.metodo || '') ? v.metodo : 'Anúncios da Meta') : v?.metodo || MET_CODIGO[l.origem_codigo] || 'Link direto'; l.ativo = !!v?.ativo; l.alcDia = l.dia; }
+    if (l.formulario) { l.metodo = l.pago ? (/^Anúncios/.test(v?.metodo || '') ? v.metodo : 'Anúncios da Meta') : v?.metodo || metCodigo(l.origem_codigo) || 'Link direto'; l.ativo = !!v?.ativo; l.alcDia = l.dia; }
     else { l.alcDia = p?.dia || dia(l.t.primeira_mensagem_em || l.primeiro_contato_em); l.metodo = l.alcDia ? MET_CONVERSA[p?.canal || l.canal_contato] || 'Outro canal' : null; l.ativo = p?.direcao !== 'recebida'; }
   }
   const testes = new Set(leads.filter((l) => l.teste).map((l) => l.id));
@@ -183,6 +198,10 @@ export async function carregar() {
     const l = r.lead; r.estado = r.sit === 'marcada' && new Date(r.fim || r.inicio) < Date.now() - 36e5 ? 'semreg' : r.sit;
     r.nome = l?.titulo || r.empresa || r.convidado_nome || 'Sem identificação'; r.pessoa = l?.nome_contato || r.convidado_nome || null; r.nomeSdr = nomeSdr(r.sdr || l?.sdr);
     r.chegada = chegada(l); r.campanha = l?.campanha || campanha(r.campaign_id); r.criativo = l?.criativo || null; r.como = r.origem === 'formulario' ? 'Pelo próprio lead, no site' : r.origem === 'sdr' ? 'Na conversa com o SDR' : r.origem === 'link_direto' ? 'Link direto da agenda' : 'Outro jeito';
+    // Quem marca sozinho pelo formulário já escolheu o horário: conta como confirmada, sem esperar resposta.
+    r.conf = r.confirmada_pelo_lead_em ? 'Lead confirmou' : r.origem === 'formulario' ? 'Marcou pelo formulário' : 'Sem confirmação'; r.confirmada = r.conf !== 'Sem confirmação';
+    r.trouxe = r.o_que_trouxe ? trouxe.get(r.o_que_trouxe) || r.o_que_trouxe : l?.pago ? `Anúncio${formato(r.criativo) !== TRACO ? `: ${formato(r.criativo).toLowerCase()}` : ''}` : 'Não informado';
+    r.lembretes = lembretes(r, avisosDe.get(r.id) || [], avulsosDe.get(r.id) || []);
     r.busca = semAcento([r.nome, r.pessoa, r.empresa, l?.codigo_lead, l?.busca, r.titulo].join(' ')); r.digitos = l?.digitos || '';
   }
   for (const m of meta) { m.dia = dia(m.criado_em); m.lead = tLead.get(m.lead_id) || null; m.teste = !!m.teste || testes.has(m.lead_id); m.chegada = chegada(m.lead); }
