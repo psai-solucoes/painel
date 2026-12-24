@@ -1,4 +1,5 @@
 // Ficha do lead (painel que abre pela direita). As ações dos sócios vêm de acoes.js.
+import { polegares, surge } from './movimento.js';
 import { D, detalhe, FAIXAS, CANAIS, SITUACOES, REUNIAO, formato } from './dados.js';
 import { html, bruto, pinta, $, n, dur, quando, data, link, maiuscula, TRACO, reporAviso, reais } from './util.js';
 import { ic, selo, vazio, lembra, site, insta } from './pecas.js';
@@ -30,7 +31,7 @@ const ABAS = [['resumo', 'Resumo'], ['acoes', 'Ações'], ['form', 'Formulário'
 let atual = null;
 export function abrir(tipo, id) {
   const x = tipo === 'ficha' ? D.fichas.find((f) => f.id === id) : null, l = tipo === 'lead' ? D.tLead.get(Number(id)) : x?.lead; if (!x && !l) return;
-  ac.novoLead(); atual = { l, x, aba: x ? 'form' : 'resumo', det: null, erro: false }; const d = $('#ficha'); desenhar(); if (!d.open) d.showModal(); d.scrollTop = 0;
+  ac.novoLead(); atual = { l, x, aba: x ? 'form' : 'resumo', det: null, erro: false }; const d = $('#ficha'); desenhar(); if (!d.open) d.showModal(); polegares(d, true); d.scrollTop = 0;
   if (l) le();
 }
 function le() { const eu = atual, d = $('#ficha'); detalhe(eu.l.id).then((r) => { eu.det = r; }, () => { eu.erro = true; }).then(() => { if (atual === eu && d.open) redesenhar(); }); }
@@ -41,7 +42,7 @@ export function renovar() {
 }
 function redesenhar() { const d = $('#ficha'); if (!atual || !d.open) return; const y = d.scrollTop; desenhar(); d.scrollTop = y; }
 ac.ligar({ redesenhar, renovar, abrir, lead: () => ($('#ficha').open ? atual?.l : null) });
-export function trocar(a) { if (atual) { atual.aba = a; desenhar(); $('#ficha [aria-selected=true]')?.focus(); } }
+export function trocar(a) { if (atual) { atual.aba = a; desenhar(); surge($('#ficha .g-corpo')); $('#ficha [aria-selected=true]')?.focus(); } }
 
 function desenhar() {
   const { l, x, aba } = atual, t = l?.titulo || x?.nome || 'Sem identificação';
@@ -49,7 +50,7 @@ function desenhar() {
   ${l ? html`<div class="g-selos">${selo(l.coluna)}${l.statusNome !== l.coluna ? html`<span class="selo" data-tom="neutro">${l.statusNome}</span>` : ''}${l.faixa ? selo(FAIXAS[l.faixa] || l.faixa, l.faixa) : ''}${l.vez ? html`<span class="selo" data-tom="alerta">Espera nossa resposta</span>` : ''}${l.opt_out ? html`<span class="selo" data-tom="ruim">Pediu para parar</span>` : ''}${l.status === 'em_espera' && l.em_espera_ate ? html`<span class="selo" data-tom="alerta">Pausado até ${data(l.em_espera_ate)}</span>` : ''}${l.valor_venda ? html`<span class="selo" data-tom="bom">Venda ${reais(l.valor_venda)}</span>` : ''}${l.teste ? html`<span class="selo" data-tom="neutro">Teste</span>` : ''}</div>
   <div class="g-abas" role="tablist">${ABAS.map(([k, r]) => html`<button type="button" role="tab" aria-selected="${k === aba}" data-acao="aba-ficha" data-k="${k}">${r}${k === 'form' && l.fichas.length ? html`<em>${l.fichas.length}</em>` : ''}</button>`)}</div>` : ''}
   <div class="g-corpo">${!l || aba === 'form' ? forms(l, x) : aba === 'conversa' ? conversa() : aba === 'historia' ? historia() : aba === 'acoes' ? ac.aba(l) : resumo(l)}</div>`);
-  reporAviso();
+  reporAviso(); polegares($('#ficha'));
 }
 function espera() { return atual.erro ? vazio('Não deu para carregar agora.', 'Feche e abra a ficha de novo.') : html`<div class="carrega" aria-label="Carregando"><i></i><i></i><i></i></div>`; }
 

@@ -1,6 +1,6 @@
 /* Workflows: o mapa da operação. Linhas sempre retas, com cantos de 90 graus. */
 .wf{--bo:#2f5bff;--bo-f:#e9eeff;--so:#c96f00;--so-f:#fff1dc;--si:#7f879c;--si-f:#eceff7;--fi:#c93636;--fi-f:#fdeaea;--ok:#0e8a42;--ok-f:#e2f6ea;--lin:#68718a;--ponto:#d3d9e8;--quadro:#fff;display:flex;flex-direction:column;height:100dvh;min-width:0}
-[data-tema=escuro] .wf{--bo:#5b7fff;--bo-f:#17204a;--so:#f0a041;--so-f:#33240f;--si:#7c86a3;--si-f:#1c2338;--fi:#ff7b7b;--fi-f:#351a22;--ok:#3ddc84;--ok-f:#102d22;--lin:#8d97b3;--ponto:#242c46;--quadro:#101626}
+[data-tema=escuro] .wf{--bo:#5b7fff;--bo-f:#17204a;--so:#f0a041;--so-f:#33240f;--si:#7c86a3;--si-f:#232834;--fi:#ff7b7b;--fi-f:#351a22;--ok:#3ddc84;--ok-f:#102d22;--lin:#8d97b3;--ponto:#2a303e;--quadro:#12151d}
 #conteudo[data-tela=workflows]{padding:0;max-width:none;margin:0;width:auto}
 .wf-topo{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:18px 22px 14px}.wf-topo h1{font-size:28px;margin:0}.wf-topo .seg{margin-left:auto}.wf-topo .seg button{height:34px;padding:0 13px;font-size:14px}
 .wf-palco{position:relative;flex:1;min-height:0;margin:0 14px 14px 0;border-radius:20px;overflow:hidden;background:var(--quadro)}.wf-espera{padding:40px;text-align:center;color:var(--t3)}

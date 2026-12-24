@@ -32,6 +32,9 @@ const PERGUNTAS = [
   ['Em que etapa está cada lead?', 'crm', 'crm'], ['As automações estão funcionando?', 'automacoes', 'raio'], ['Preciso copiar um link', 'links', 'elo'],
 ];
 
+// O 3D (movimento.js) lê os passos daqui; sem ele, fica a lista de barras.
+const caminho = (l) => html`<div class="caminho" data-blocos="${JSON.stringify(l)}">${funil(l)}</div>`;
+
 export function corpo() {
   const ls = D.leads.filter((l) => !l.teste), rs = D.reunioes.filter((r) => !r.teste), h = hoje(), pend = pendencias(ls, rs);
   const prox = rs.filter((r) => r.estado === 'marcada').sort((a, b) => (a.inicio < b.inicio ? -1 : 1)), alc = ls.filter((l) => l.alcDia);
@@ -46,6 +49,6 @@ export function corpo() {
     num(falas, 'Responderam', 'leads que conversaram com a gente', para('crm/dashboard', { p: '7d' })),
     num((p) => rs.filter((r) => r.estado !== 'cancelada' && p(r.dia)).length, 'Reuniões marcadas', 'sem contar as canceladas', para('agenda', { pa: 'tudo' })),
     num((p) => ls.filter((l) => l.formulario && p(l.dia)).length, 'Leads do formulário', 'deixaram o WhatsApp', para('formularios', { p: '7d' }))])}
-  <div class="duas iguais">${cartao('Do primeiro contato à venda', funil([{ t: 'Alcançados', v: alc.length }, ...[['Conversaram', 2], ['Marcaram reunião', 3], ['Fizeram a reunião', 4], ['Viraram venda', 6]].map(([t, k]) => ({ t, v: alc.filter((l) => l.nivel >= k).length }))]), { sub: 'desde o começo' })}
+  <div class="duas iguais">${cartao('Do primeiro contato à venda', caminho([{ t: 'Alcançados', v: alc.length }, ...[['Conversaram', 2], ['Marcaram reunião', 3], ['Fizeram a reunião', 4], ['Viraram venda', 6]].map(([t, k]) => ({ t, v: alc.filter((l) => l.nivel >= k).length }))]), { sub: 'desde o começo' })}
   ${cartao('O que você quer saber?', html`<ul class="perg">${PERGUNTAS.map(([t, u, i]) => html`<li><a href="#/${u}">${ic(i)}<span>${t}</span>${ic('seta')}</a></li>`)}</ul>`)}</div>`;
 }

@@ -15,6 +15,7 @@ import * as links from './telas/links.js';
 import * as metas from './telas/metas.js';
 import * as ficha from './ficha.js';
 import * as acoes from './acoes.js';
+import { polegares, chegar, parado, noite, degraus, abrirBlocos, fecharBlocos } from './movimento.js';
 
 const TELAS = { inicio: ['Início', inicio, 'casa', []], metas: ['Metas 2027', metas, 'alvo', []], formularios: ['Formulários', formularios, 'form', ['preenchimentos', 'respostas', 'origens']], canais: ['Canais', canais, 'canal', []], crm: ['CRM de leads', crm, 'crm', ['tabela', 'dashboard']], agenda: ['Agendamentos', agenda, 'cal', ['tabela']], gerencial: ['Visão gerencial', gerencial, 'camp', ['campanhas', 'criativos', 'meta']], workflows: ['Workflows', workflows, 'fluxo', []], automacoes: ['Automações', automacoes, 'raio', []], links: ['Links', links, 'elo', []] };
 const NAV = [
@@ -29,12 +30,12 @@ let lendo = false, falhou = false;
 const tela = () => TELAS[est.tela][1];
 
 /* ── desenho ── */
-function menu() {
+function menu(depois) { // depois: a pílula é medida junto com a tela, numa conta só
   const item = ([k, aba, t, i]) => html`<a href="${ir(k, aba)}" ${est.tela === k && (k !== 'gerencial' || est.aba === aba) ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`, rolou = $('nav', lateral)?.scrollTop || 0;
   pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
   <nav aria-label="Telas">${NAV.map(([g, l]) => html`${g ? html`<p>${g}</p>` : ''}${l.map(item)}`)}</nav>
-  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small><select class="lat-q" data-muda="autor" aria-label="Quem está usando o painel"><option value="">Quem é você?</option>${acoes.SOCIOS.map((s) => html`<option ${acoes.quem() === s ? bruto('selected') : ''}>${s}</option>`)}</select></small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' });
+  <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small><select class="lat-q" data-muda="autor" aria-label="Quem está usando o painel"><option value="">Quem é você?</option>${acoes.SOCIOS.map((s) => html`<option ${acoes.quem() === s ? bruto('selected') : ''}>${s}</option>`)}</select></small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' }); if (!depois) polegares(lateral);
 }
 // Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
 const cores = () => html`<div class="cores" role="group" aria-label="Cor da página">${[['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua']].map(([k, t, i]) => html`<button type="button" data-acao="tema" data-v="${k}" title="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-label="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-pressed="${(document.documentElement.dataset.tema === 'escuro') === (k === 'escuro')}">${ic(i)}<span>${t}</span></button>`)}</div>`;
@@ -45,18 +46,20 @@ let linhasAgora = [];
 function filtrar() { const t = tela(); return t.base().filter((x) => passa(x, t.facetas)); }
 const facetasTela = () => (est.tela === 'gerencial' && est.aba === 'meta' ? [] : tela().facetas);
 let montada = null;
-const desmonta = () => { montada?.desmontar(); montada = null; };
+const desmonta = () => { montada?.desmontar(); montada = null; fecharBlocos(); };
 function desenhar({ so } = {}) {
   if (!D.pronto) return;
   const t = tela();
   // O mapa cuida da própria tela: no recarregar, só os números mudam e o ponto em que o sócio está fica igual.
   if (t.montar) { if (so && montada === t) return t.renovar(); desmonta(); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = 'inicio'; document.title = `${TELAS[est.tela][0]} · Painel PSAI`; montada = t; return t.montar(conteudo); }
+  if (!so) fecharBlocos();
   if (so !== 'corpo') {
     if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
     pinta($('#topo'), t.topo());
     pinta($('#barra'), t.semBarra ? '' : barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca, semPeriodo: t.semPeriodo, semTestes: t.semTestes }));
   } else pinta($('#topo'), t.topo());
   linhasAgora = filtrar(); pinta($('#corpo'), t.corpo(linhasAgora));
+  abrirBlocos(conteudo); polegares(so ? conteudo : document); if (!so) chegar(conteudo); // a tela só "chega" quando a pessoa troca de tela
   if (!suspenso.hidden && suspenso.classList.contains('lado-f')) pintaFiltros();
 }
 function esqueleto() { pinta(conteudo, html`<div class="esq" aria-label="Carregando os dados"><i class="a"></i><i class="b"></i><div>${[1, 2, 3, 4, 5, 6, 7, 8].map(() => html`<i></i>`)}</div><i class="c"></i></div>`); }
@@ -70,35 +73,63 @@ async function atualizar(quieto) {
 
 /* ── entrada ── */
 const entrada = $('#entrada');
+function moldura(form, passos) {
+  cena?.fecha(); entrada.classList.remove('sai');
+  pinta(entrada, html`<div class="entrada"><header class="ent-topo">${LOGO}${cores()}</header><div class="ent-texto">${form}</div>
+  <div class="ent-palco" aria-hidden="true"><div class="ent-cena"><img src="img/degraus.webp" width="746" height="900" alt=""></div><div class="ent-cartao"><ol>${passos.map((t, i) => html`<li><i>${i + 1}</i>${t}</li>`)}</ol></div></div></div>`);
+  if (!entrada.open) entrada.showModal(); polegares(entrada, true); cena = degraus($('.ent-cena', entrada)); passoEntrada(0);
+}
+let cena = null;
+function passoEntrada(k) { cena?.vai(Math.min(k, 2)); $$('.ent-cartao li', entrada).forEach((l, i) => { l.className = i < k ? 'feito' : i === k ? 'agora' : ''; }); }
+const campoEnt = (nome, rotulo, extra, senha) => html`<div class="campo"><input id="e-${nome}" name="${nome}" placeholder=" " ${bruto(extra)} required><label for="e-${nome}">${rotulo}</label>${senha ? html`<button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button>` : ''}</div>`;
+// O erro fica preso ao campo e some quando a pessoa volta a digitar. Sem campo, é um recado geral, acima do botão.
+function erroCampo(f, nome, t) {
+  limpaErro(f); const i = nome && f[nome], p = document.createElement('p'); p.className = i ? 'campo-erro' : 'ent-recado'; p.setAttribute('role', 'alert'); p.id = 'e-erro'; p.textContent = t;
+  if (!i) return $('button.bt', f).before(p);
+  const c = i.closest('.campo'); c.classList.add('erro'); i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'e-erro'); c.after(p); i.focus(); i.select();
+  if (!parado()) c.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 380);
+}
+function limpaErro(f) { $('#e-erro', f)?.remove(); $$('.campo.erro', f).forEach((c) => { c.classList.remove('erro'); const i = $('input', c); i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); }); }
+const espera1 = (b, sim, t) => { b.disabled = sim; b.classList.toggle('ocupado', sim); $('span', b).textContent = t; };
+// Entrou: os dados já começam a vir por trás, a bolinha pula e a entrada se abre.
+function saiEntrada() {
+  delete document.body.dataset.fora; passoEntrada(3); cena?.pula(); abrirPainel();
+  const fecha = () => { if (document.body.dataset.fora) return; entrada.close(); entrada.classList.remove('sai'); cena?.fecha(); cena = null; pinta(entrada, ''); };
+  if (parado()) return fecha(); setTimeout(() => { if (!document.body.dataset.fora) entrada.classList.add('sai'); }, 420); setTimeout(fecha, 860);
+}
 function pedirEntrada(msg) {
   for (const d of $$('dialog[open]')) if (d !== entrada) d.close();
   fecharMenu(); desmonta(); workflows.esquecer(); pinta(conteudo, ''); pinta(lateral, ''); document.body.dataset.fora = '1'; esquecer();
-  pinta(entrada, html`<form id="f-entrar" method="dialog">${LOGO}<h1 id="entrada-t">Painel PSAI</h1><p>Área dos sócios. Entre para ver os leads e as campanhas.</p>
-  <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label><label>Senha<span class="senha"><input name="senha" type="password" autocomplete="current-password" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>
-  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><p class="erro" role="alert">${msg || ''}</p><button class="bt">Entrar</button>${cores()}</form><img src="img/degraus.webp" width="746" height="900" alt="">`);
-  if (!entrada.open) entrada.showModal(); $('[name=usuario]', entrada).focus();
+  moldura(html`<h1 id="entrada-t"><span>Painel PSAI</span></h1><p class="ent-sub">Área dos sócios. Entre para ver os leads e as campanhas.</p>${msg ? html`<p class="ent-recado" role="alert">${msg}</p>` : ''}
+  <form id="f-entrar" class="ent-form" method="dialog" novalidate>${campoEnt('usuario', 'Usuário', 'autocomplete="username" autocapitalize="none" spellcheck="false" autofocus')}${campoEnt('senha', 'Senha', 'type="password" autocomplete="current-password"', true)}
+  <label class="chave"><input type="checkbox" name="lembrar"><i></i>Continuar conectado neste aparelho</label><button class="bt"><span>Entrar</span>${ic('seta')}</button></form>`, ['Usuário', 'Senha', 'Painel']);
+  $('[name=usuario]', entrada).focus();
 }
 entrada.addEventListener('cancel', (e) => e.preventDefault());
+entrada.addEventListener('focusin', (e) => { const l = $$('.campo input', entrada), i = l.indexOf(e.target); if (i >= 0) passoEntrada(i); });
 entrada.addEventListener('close', () => { if (document.body.dataset.fora) entrada.showModal(); });
 async function tentarEntrar(f) {
-  const b = $('button.bt', f), erro = $('.erro', f); if (b.disabled) return; b.disabled = true; b.textContent = 'Entrando...'; erro.textContent = '';
-  try { await entrar(f.usuario.value, f.senha.value, f.lembrar.checked); f.senha.value = ''; delete document.body.dataset.fora; entrada.close(); abrirPainel(); }
-  catch (e) { erro.textContent = e.status === 400 ? 'Usuário ou senha não conferem.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para entrar agora. Confira a internet.'; if (e.status === 400) f.senha.select(); b.disabled = false; b.textContent = 'Entrar'; }
+  const b = $('button.bt', f); if (b.disabled) return;
+  if (!f.usuario.value.trim()) return erroCampo(f, 'usuario', 'Escreva o seu usuário.'); if (!f.senha.value) return erroCampo(f, 'senha', 'Escreva a sua senha.');
+  limpaErro(f); $('.ent-texto>.ent-recado', entrada)?.remove(); espera1(b, true, 'Entrando...');
+  try { await entrar(f.usuario.value, f.senha.value, f.lembrar.checked); f.senha.value = ''; saiEntrada(); }
+  catch (e) { espera1(b, false, 'Entrar'); erroCampo(f, e.status === 400 ? 'senha' : '', e.status === 400 ? 'Usuário ou senha não conferem.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para entrar agora. Confira a internet.'); }
 }
 // Link de uso único (#senha=...): a pessoa cria a própria senha. O código sai do endereço na hora.
 function pedirSenha(codigo) {
   document.body.dataset.fora = '1';
-  const campo = (nome, rotulo) => html`<label>${rotulo}<span class="senha"><input name="${nome}" type="password" autocomplete="new-password" minlength="10" maxlength="72" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>`;
-  pinta(entrada, html`<form id="f-senha" method="dialog">${LOGO}<h1 id="entrada-t">Crie a sua senha</h1><p>Use pelo menos 10 caracteres, com letras e números. O link vale uma vez só.</p>${campo('senha', 'Senha nova')}${campo('senha2', 'Repita a senha')}<p class="erro" role="alert"></p><button class="bt">Salvar e entrar</button>${cores()}</form><img src="img/degraus.webp" width="746" height="900" alt="">`);
-  $('#f-senha').dataset.codigo = codigo; if (!entrada.open) entrada.showModal(); $('[name=senha]', entrada).focus();
+  const nova = 'type="password" autocomplete="new-password" minlength="10" maxlength="72"';
+  moldura(html`<h1 id="entrada-t"><span>Crie a sua senha</span></h1><p class="ent-sub">Use pelo menos 10 caracteres, com letras e números. O link vale uma vez só.</p>
+  <form id="f-senha" class="ent-form" method="dialog" novalidate>${campoEnt('senha', 'Senha nova', nova, true)}${campoEnt('senha2', 'Repita a senha', nova, true)}<button class="bt"><span>Salvar e entrar</span>${ic('seta')}</button></form>`, ['Senha nova', 'Repita', 'Painel']);
+  $('#f-senha').dataset.codigo = codigo; $('[name=senha]', entrada).focus();
 }
 async function salvarSenha(f) {
-  const b = $('button.bt', f), erro = $('.erro', f), s = f.senha.value; if (b.disabled) return;
-  if (s.length < 10 || !/\p{L}/u.test(s) || !/\d/.test(s)) { erro.textContent = 'Use pelo menos 10 caracteres, com letras e números.'; return; }
-  if (s !== f.senha2.value) { erro.textContent = 'As duas senhas estão diferentes.'; return; }
-  b.disabled = true; b.textContent = 'Salvando...'; erro.textContent = '';
-  try { await criarSenha(f.dataset.codigo, s); f.reset(); delete document.body.dataset.fora; entrada.close(); abrirPainel(); }
-  catch (e) { erro.textContent = e.message === 'otp_expired' || e.status === 403 ? 'Este link não vale mais. Peça outro.' : e.status === 422 ? 'Escolha outra senha: esta é fraca ou já foi usada.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para salvar agora. Confira a internet.'; b.disabled = false; b.textContent = 'Salvar e entrar'; }
+  const b = $('button.bt', f), s = f.senha.value; if (b.disabled) return;
+  if (s.length < 10 || !/\p{L}/u.test(s) || !/\d/.test(s)) return erroCampo(f, 'senha', 'Use pelo menos 10 caracteres, com letras e números.');
+  if (s !== f.senha2.value) return erroCampo(f, 'senha2', 'As duas senhas estão diferentes.');
+  limpaErro(f); espera1(b, true, 'Salvando...');
+  try { await criarSenha(f.dataset.codigo, s); f.reset(); saiEntrada(); }
+  catch (e) { espera1(b, false, 'Salvar e entrar'); erroCampo(f, e.status === 422 ? 'senha' : '', e.message === 'otp_expired' || e.status === 403 ? 'Este link não vale mais. Peça outro.' : e.status === 422 ? 'Escolha outra senha: esta é fraca ou já foi usada.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para salvar agora. Confira a internet.'); }
 }
 quandoSair(() => pedirEntrada('Sua entrada venceu. Entre de novo.'));
 function abrirPainel() { rota(true); atualizar(true); }
@@ -116,7 +147,7 @@ function rota(primeira) {
   // Visão geral oculta por enquanto (pedido dos sócios em 17/12): quem cair nela vai para Campanhas.
   if (est.tela === 'gerencial' && !est.aba && !gerencial.GERAL) { est.aba = 'campanhas'; gravar(); }
   if (document.body.dataset.fora) return; if (antes !== est.tela) { est.mais = {}; desmonta(); }
-  document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); menu(); desenhar(); if (!primeira) { scrollTo(0, 0); if (D.pronto) conteudo.focus({ preventScroll: true }); }
+  document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; fecharMenu(); if (!primeira) scrollTo(0, 0); menu(D.pronto && !tela().montar); desenhar(); if (!primeira) { if (D.pronto) conteudo.focus({ preventScroll: true }); }
 }
 addEventListener('hashchange', () => rota());
 
@@ -124,7 +155,7 @@ addEventListener('hashchange', () => rota());
 const suspenso = document.createElement('div'); suspenso.id = 'menu'; suspenso.className = 'suspenso'; suspenso.hidden = true; suspenso.setAttribute('role', 'dialog'); document.body.append(suspenso); let dono = null;
 function abrirMenu(bt, corpo, rot) {
   const sel = '[data-acao="periodo"]'; if (!suspenso.hidden && dono === sel) return fecharMenu(true);
-  dono = sel; suspenso.classList.remove('lado-f'); pinta(suspenso, corpo); suspenso.setAttribute('aria-label', rot); suspenso.hidden = false; const r = bt.getBoundingClientRect(), w = suspenso.offsetWidth, h = suspenso.offsetHeight;
+  dono = sel; suspenso.classList.remove('lado-f'); pinta(suspenso, corpo); suspenso.setAttribute('aria-label', rot); suspenso.hidden = false; polegares(suspenso, true); const r = bt.getBoundingClientRect(), w = suspenso.offsetWidth, h = suspenso.offsetHeight;
   if (innerWidth > 640) { suspenso.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`; suspenso.style.top = `${r.bottom + 8 + h > innerHeight && r.top > h ? r.top - h - 8 : Math.max(12, Math.min(r.bottom + 8, innerHeight - h - 12))}px`; } else suspenso.removeAttribute('style');
   (suspenso.querySelector('input,button') || suspenso).focus({ preventScroll: true });
 }
@@ -156,8 +187,8 @@ const muda = (k, v) => { v == null || v === '' ? est.q.delete(k) : est.q.set(k, 
 const zeraPag = () => { for (const t of Object.values(est.tabs || {})) t.pag = 0; };
 const ACOES = {
   menu() { document.body.classList.add('menu-aberto'); $('#veu').hidden = false; $('#lateral a')?.focus(); }, 'fechar-menu'() { document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; },
-  recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
-  tema(b) { const t = b.dataset.v; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#080b17'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } for (const x of $$('[data-acao=tema]')) x.setAttribute('aria-pressed', x.dataset.v === t); },
+  recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); polegares(document, true); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
+  tema(b) { const t = b.dataset.v; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#0c0e14'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } for (const x of $$('[data-acao=tema]')) x.setAttribute('aria-pressed', x.dataset.v === t); $$('.cores').forEach((c) => polegares(c)); noite(); },
   async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
   periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), filtros() { !suspenso.hidden && suspenso.classList.contains('lado-f') ? fecharMenu(true) : abrirFiltros(); }, 'fechar-filtros'() { fecharMenu(true); },
   tirar(b) { const k = b.dataset.f, s = escolha(k).filter((x) => x !== b.dataset.v); est.q.delete(k); for (const x of s) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); $('.fichas button, [data-acao=filtros]')?.focus(); },
@@ -175,7 +206,7 @@ const ACOES = {
   ir(b) { location.hash = b.dataset.href; scrollTo(0, 0); },
   ac: (b) => acoes.clique(b), desfazer: (b) => acoes.desfazer(b.dataset.id),
   'fechar-ficha'() { $('#ficha').close(); }, 'aba-ficha': (b) => ficha.trocar(b.dataset.k), async copiar(b) { try { await navigator.clipboard.writeText(b.dataset.v); avisar('Copiado'); } catch { avisar('O navegador não deixou copiar'); } },
-  csv() { if (tela().planilha(linhasAgora) !== false) avisar(tela().semLeads ? 'Planilha baixada' : 'Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = b.previousElementSibling, v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
+  csv() { if (tela().planilha(linhasAgora) !== false) avisar(tela().semLeads ? 'Planilha baixada' : 'Planilha baixada. Ela tem dados de leads, cuide dela.'); }, 'ver-senha'(b) { const i = $('input', b.parentElement), v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.setAttribute('aria-pressed', v); },
 };
 function corpoMantem() { const y = scrollY, q = $('.quadro'), p = q && [q.scrollLeft, ...$$('.col-l').map((c) => c.scrollTop)], r = $$('.rola').map((x) => x.scrollLeft); desenhar({ so: 'corpo' }); if (p) { $('.quadro').scrollLeft = p[0]; $$('.col-l').forEach((c, i) => { c.scrollTop = p[i + 1]; }); } $$('.rola').forEach((x, i) => { x.scrollLeft = r[i] || 0; }); scrollTo(0, y); }
 
@@ -194,6 +225,7 @@ document.addEventListener('toggle', (e) => { const k = e.target.dataset?.dobra; 
 let espera;
 document.addEventListener('input', (e) => {
   if (e.target.id === 'q') { clearTimeout(espera); espera = setTimeout(() => { muda('q', e.target.value.trim()); desenhar({ so: 'corpo' }); }, 160); }
+  if (e.target.closest('.ent-form')) limpaErro(e.target.form);
   if (e.target.id === 'bq') achar(e.target.value);
   if (e.target.matches('[data-acha]')) achaOpcao(e.target);
 });

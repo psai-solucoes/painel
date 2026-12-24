@@ -1,5 +1,6 @@
 // Workflows: o mapa da operação, para navegar como num quadro. Os textos e as posições do mapa moram no banco e só
 // chegam depois da entrada; aqui fica apenas como desenhar. Os números mudam sozinhos quando algo muda no banco.
+import { polegares } from '../movimento.js';
 import { pedir, ouvir } from '../api.js';
 import { html, bruto, pinta, $, $$, n, dm, dia, hora, avisar } from '../util.js';
 import { ic } from '../pecas.js';
@@ -121,7 +122,7 @@ function enquadra([x, y, w, a], ms) {
   vai(k, (r.width - w * k) / 2 - x * k, topo + (la - a * k) / 2 - y * k, ms);
 }
 function recolhe(f) { const a = $('.wf-agora', tela); a.classList.toggle('fecha', f); $('.wf-ab', a).setAttribute('aria-expanded', !f); }
-function vista(k, ms) { parte = k; mexeu = false; $$('.seg button', raiz).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === k)); recolhe(k !== 't' || celular()); enquadra(k === 't' ? [0, 0, ...M.T] : M.A[k], ms); }
+function vista(k, ms) { parte = k; mexeu = false; $$('.seg button', raiz).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === k)); polegares(raiz); recolhe(k !== 't' || celular()); enquadra(k === 't' ? [0, 0, ...M.T] : M.A[k], ms); }
 
 /* ── toque, arrasto, roda e teclado ── */
 const dedos = new Map(); let ini = null, moveu = false;
