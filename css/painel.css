@@ -7,7 +7,7 @@
 [data-tema=escuro]{--fundo:#0c0e14;--lado:#0c0e14;--card:#171a22;--card2:#1f232e;--sobre:#252a36;--linha:#2b303d;--linha2:#474f63;--colu:#12151d;--destaque:#1b2340;--t1:#f3f5fb;--t2:#c9cfdf;--t3:#9ba3b8;--ac:#8fb0ff;--ac-f:#2f5bff;--ac-e:#1f45dc;--ac-s:rgba(109,140,255,.16);--trilho:#2a303e;
 --bom:#3ddc84;--bom-s:rgba(61,220,132,.14);--ruim:#ff7b7b;--ruim-s:rgba(255,107,107,.15);--ale:#ffb454;--ale-s:rgba(255,180,84,.15);--cia:#4cc9f0;--cia-s:rgba(76,201,240,.14);--vio:#b39bfb;--vio-s:rgba(167,139,250,.16);--neu-s:rgba(138,147,173,.16);
 --s1:#5b7fff;--s2:#4cc9f0;--s3:#3ddc84;--s4:#a78bfa;--s5:#ffa348;--s6:#7c86a3;--m1:#6b7085;--m2:#b3b7c6;--sombra:0 0 0 1px rgba(255,255,255,.1),0 30px 60px -20px rgba(0,0,0,.85);--leve:0 0 0 1px rgba(255,255,255,.055),0 14px 34px -16px rgba(0,0,0,.7);--alta:0 0 0 1px rgba(255,255,255,.1),0 30px 60px -20px rgba(0,0,0,.85);--polegar:#3a4050;--trilha:#1f232e;--vidro:rgba(29,32,42,.9);--fosco:rgba(29,32,42,.8);--fio:0 0 0 1px rgba(255,255,255,.07);--solta:0 2px 8px rgba(0,0,0,.35);color-scheme:dark}
-[data-recolhido]{--lado-l:86px}
+[data-recolhido]{--lado-l:92px}
 
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-color:var(--linha2) transparent}
@@ -122,7 +122,7 @@ dialog{color:var(--t1);border:0;background:var(--card);padding:0;box-shadow:var(
 .veu{position:fixed;inset:0;background:rgba(8,11,23,.45);z-index:25}
 
 /* carregando */
-.esq{display:grid;gap:14px}.esq i,.carrega i{display:block;border-radius:20px;background:linear-gradient(100deg,var(--card) 30%,var(--sobre) 50%,var(--card) 70%) 0/300% 100%;animation:luz 1.4s linear infinite}.esq .a{width:280px;height:50px}.esq .b{height:44px}.esq .c{height:320px;border-radius:26px}.esq div{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.esq div i{height:98px}.carrega{display:grid;gap:10px}.carrega i{height:42px}
+.carrega i{display:block;border-radius:20px;background:linear-gradient(100deg,var(--card) 30%,var(--sobre) 50%,var(--card) 70%) 0/300% 100%;animation:luz 1.4s linear infinite}.carrega{display:grid;gap:10px}.carrega i{height:42px}
 @keyframes luz{from{background-position:100% 0}to{background-position:-50% 0}}
 
 /* menu recolhido */

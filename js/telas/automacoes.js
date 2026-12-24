@@ -3,6 +3,8 @@ import { D, AUTO } from '../dados.js';
 import { html, n, quando, faz, dm, csv, plural, TRACO } from '../util.js';
 import { cabeca, kpis, cartao, tabelaH, selo, dobras } from '../pecas.js';
 import { est, periodo, dentro } from '../filtros.js';
+import { rosto, comRosto } from '../rostos.js';
+import { rostos, hojeNoRelogio, porMotivo, paradas } from '../rotinas.js';
 
 export const semTestes = true, semLeads = true;
 const ORDEM = Object.keys(AUTO);
@@ -25,19 +27,21 @@ export function corpo(l) {
   const per = periodo(), c = (s) => l.filter((a) => a.sit === s).length, oc = l.flatMap((a) => roda(a, per)), falhas = oc.filter((o) => o.falha), prox = l.filter((a) => a.sit === 'agendada' && futura(a)).sort((a, b) => (a.proxima < b.proxima ? -1 : 1))[0];
   const cols = [
     { k: 'nome', t: 'Automação', v: (a) => a.nome, c: (a) => html`<b>${a.nome}</b>${a.descricao ? html`<small class="abaixo">${a.descricao}</small>` : ''}` }, { k: 'sit', t: 'Situação', v: (a) => ORDEM.indexOf(a.sit), c: (a) => selo(AUTO[a.sit], a.sit), padrao: 'asc' },
-    { k: 'quando', t: 'Quando roda', v: (a) => a.quando }, { k: 'resp', t: 'Quem faz', extra: 1, v: (a) => a.responsavel }, { k: 'prox', t: 'Próxima', v: futura, c: proxima }, { k: 'ult', t: 'Última', v: (a) => (soFalha(a) ? null : a.ultima), c: (a) => (soFalha(a) ? html`<span class="fraco">Só anota falha</span>` : a.ultima ? html`<span title="${quando(a.ultima)}">${/agora|min|h$/.test(faz(a.ultima)) ? (faz(a.ultima) === 'agora' ? 'agora' : `há ${faz(a.ultima)}`) : quando(a.ultima)}</span>` : TRACO) },
+    { k: 'quando', t: 'Quando roda', v: (a) => a.quando }, { k: 'resp', t: 'Quem faz', extra: 1, v: (a) => a.responsavel, c: (a) => comRosto(a.responsavel) ?? TRACO }, { k: 'prox', t: 'Próxima', v: futura, c: proxima }, { k: 'ult', t: 'Última', v: (a) => (soFalha(a) ? null : a.ultima), c: (a) => (soFalha(a) ? html`<span class="fraco">Só anota falha</span>` : a.ultima ? html`<span title="${quando(a.ultima)}">${/agora|min|h$/.test(faz(a.ultima)) ? (faz(a.ultima) === 'agora' ? 'agora' : `há ${faz(a.ultima)}`) : quando(a.ultima)}</span>` : TRACO) },
     { k: 'exe', t: 'Execuções', extra: 1, num: 1, v: (a) => soma(roda(a, per), 'n'), c: (a) => n(soma(roda(a, per), 'n')) }, { k: 'fal', t: 'Falhas', num: 1, v: (a) => soma(roda(a, per), 'falha'), c: (a) => n(soma(roda(a, per), 'falha')) },
   ];
+  const numeros = (a) => [['Próxima', proxima(a)], ['Última', soFalha(a) ? 'Só anota falha' : quando(a.ultima)], ['Execuções no período', n(soma(roda(a, per), 'n'))], ['Falhas no período', n(soma(roda(a, per), 'falha'))]];
   const colsOc = [
-    { k: 'em', t: 'Quando', v: (o) => o.em, c: (o) => (o.n > 1 ? html`${dm(o.dia)} <small class="fraco">o dia todo</small>` : quando(o.em)), padrao: 'desc' }, { k: 'nome', t: 'Automação', v: (o) => o.auto.nome, c: (o) => html`<b>${o.auto.nome}</b>` }, { k: 'resp', t: 'Quem fez', v: (o) => o.auto.responsavel },
+    { k: 'em', t: 'Quando', v: (o) => o.em, c: (o) => (o.n > 1 ? html`${dm(o.dia)} <small class="fraco">o dia todo</small>` : quando(o.em)), padrao: 'desc' }, { k: 'nome', t: 'Automação', v: (o) => o.auto.nome, c: (o) => html`<b>${o.auto.nome}</b>` }, { k: 'resp', t: 'Quem fez', v: (o) => o.auto.responsavel, c: (o) => comRosto(o.auto.responsavel) ?? TRACO },
     { k: 'res', t: 'Resultado', v: (o) => (o.falha ? 0 : 1), c: (o) => (o.falha ? selo(o.n > 1 ? plural(o.falha, 'falha', 'falhas') : 'Falhou', 'faltou') : selo('Deu certo', 'Concluiu')) }, { k: 'n', t: 'Execuções', num: 1, v: (o) => o.n, c: (o) => n(o.n) }, { k: 'det', t: 'Detalhe', v: (o) => o.detalhe, c: (o) => (o.detalhe ? html`<span class="quebra">${o.detalhe}</span>` : TRACO) },
   ];
-  return html`${kpis([
+  return html`${rostos()}${kpis([
     { r: 'Ligadas', v: n(c('ligada')), s: 'rodam sozinhas' }, { r: 'Programadas', v: n(c('agendada')), s: prox ? `a próxima é ${quando(prox.proxima)}` : 'nenhuma na fila' },
     { r: 'Execuções', v: n(soma(oc, 'n')), s: 'registradas no período' }, { r: 'Falhas', v: n(soma(oc, 'falha')), s: falhas.length ? `a última foi ${quando(falhas.map((o) => o.em).sort().at(-1))}` : 'nenhuma no período' }])}
-  ${falhas.length ? cartao('Precisam de atenção', html`<ul class="falhas">${falhas.sort((a, b) => (a.em < b.em ? 1 : -1)).slice(0, 3).map((o) => html`<li><b>${o.auto.nome}</b><small>${o.auto.responsavel} · ${quando(o.em)}</small>${o.detalhe ? html`<p>${o.detalhe}</p>` : ''}</li>`)}</ul>`, { sub: falhas.length > 3 ? `3 mais novas de ${n(falhas.length)}` : null }) : ''}
+  ${falhas.length ? cartao('Precisam de atenção', html`<ul class="falhas">${falhas.sort((a, b) => (a.em < b.em ? 1 : -1)).slice(0, 3).map((o) => html`<li>${rosto(o.auto.responsavel)}<div><b>${o.auto.nome}</b><small>${o.auto.responsavel} · ${quando(o.em)}</small>${o.detalhe ? html`<p>${o.detalhe}</p>` : ''}</div></li>`)}</ul>`, { sub: falhas.length > 3 ? `3 mais novas de ${n(falhas.length)}` : null }) : ''}
+  ${hojeNoRelogio(l)}${porMotivo(l, numeros)}
   ${cartao('Todas as automações', tabelaH('autos', cols, l, est.tabs?.autos || {}, { por: 20, vazioT: 'Nenhuma automação com esses filtros.' }), { sub: html`<button type="button" class="bt2" data-acao="csv">Baixar planilha</button>` })}
-  ${dobras([['ocorr', 'Tudo o que já rodou', `${n(soma(oc, 'n'))} execuções no período`, cartao('Tudo o que já rodou', tabelaH('ocorr', colsOc, oc, est.tabs?.ocorr || {}, { por: 20, vazioT: 'Nenhuma execução registrada neste período.' }), { nota: 'As do banco de dados vêm somadas por dia. Cada agente grava aqui as tarefas de uma vez só que terminou e toda falha; execução normal de tarefa que se repete não entra.' })], ['feito', 'O que saiu em cada dia', 'leads, mensagens, reuniões', feito(per)]])}`;
+  ${dobras([...paradas(l, numeros), ['ocorr', 'Tudo o que já rodou', `${n(soma(oc, 'n'))} execuções no período`, cartao('Tudo o que já rodou', tabelaH('ocorr', colsOc, oc, est.tabs?.ocorr || {}, { por: 20, vazioT: 'Nenhuma execução registrada neste período.' }), { nota: 'As do banco de dados vêm somadas por dia. Cada agente grava aqui as tarefas de uma vez só que terminou e toda falha; execução normal de tarefa que se repete não entra.' })], ['feito', 'O que saiu em cada dia', 'leads, mensagens, reuniões', feito(per)]])}`;
 }
 // O resultado do trabalho, dia por dia, para saber se as automações estão rendendo.
 function feito(per) {

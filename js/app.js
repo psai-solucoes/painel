@@ -1,6 +1,7 @@
 import { entrar, criarSenha, sair, retomar, quandoSair, usuario } from './api.js';
 import { D, carregar, esquecer } from './dados.js';
 import { html, bruto, pinta, $, $$, hora, semAcento, quando, avisar, n } from './util.js';
+import { esfera } from './esfera.js';
 import { ic, LOGO, opcoes, combina, selo } from './pecas.js';
 import { est, lerEndereco, gravar, ir, periodo, passa, escolha, barra, menuPeriodo, menuFiltros, chaves } from './filtros.js';
 import * as inicio from './telas/inicio.js';
@@ -32,11 +33,13 @@ const tela = () => TELAS[est.tela][1];
 /* ── desenho ── */
 function menu(depois) { // depois: a pílula é medida junto com a tela, numa conta só
   const item = ([k, aba, t, i]) => html`<a href="${ir(k, aba)}" ${est.tela === k && (k !== 'gerencial' || est.aba === aba) ? bruto('aria-current="page"') : ''} title="${t}">${ic(i)}<span>${t}</span></a>`, rolou = $('nav', lateral)?.scrollTop || 0;
-  pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" aria-label="Recolher ou abrir o menu">${ic('recolhe')}</button></div>
+  pinta(lateral, html`<div class="lat-m"><span class="lat-n">${LOGO}<small>Painel dos sócios</small></span><button type="button" class="ico-bt" data-acao="recolher" ${bruto(rotMenu())}>${ic('recolhe')}</button></div>
   <button type="button" class="lat-b" data-acao="buscar" title="Buscar">${ic('busca')}<span>Buscar lead</span><kbd>Ctrl K</kbd></button>
   <nav aria-label="Telas">${NAV.map(([g, l]) => html`${g ? html`<p>${g}</p>` : ''}${l.map(item)}`)}</nav>
   <div class="lat-p"><button type="button" class="lat-s" data-acao="atualizar" title="Atualizar agora">${ic('gira')}<span id="sinc">${sinc()}</span></button>${cores()}<div class="lat-u"><i>PS</i><span><b>${usuario()}</b><small><select class="lat-q" data-muda="autor" aria-label="Quem está usando o painel"><option value="">Quem é você?</option>${acoes.SOCIOS.map((s) => html`<option ${acoes.quem() === s ? bruto('selected') : ''}>${s}</option>`)}</select></small></span><button type="button" class="ico-bt" data-acao="sair" aria-label="Sair">${ic('sair')}</button></div></div>`); $('nav', lateral).scrollTop = rolou; $('nav [aria-current]', lateral)?.scrollIntoView({ block: 'nearest' }); if (!depois) polegares(lateral);
 }
+const encolhido = () => document.documentElement.hasAttribute('data-recolhido') && innerWidth > 900;
+const rotMenu = () => { const t = innerWidth <= 900 ? 'Fechar menu' : `${encolhido() ? 'Abrir' : 'Encolher'} menu (Ctrl B)`; return `title="${t}" aria-label="${t}" aria-expanded="${!encolhido()}"`; };
 // Claro ou escuro: os dois botões ficam à vista, no menu e na entrada.
 const cores = () => html`<div class="cores" role="group" aria-label="Cor da página">${[['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua']].map(([k, t, i]) => html`<button type="button" data-acao="tema" data-v="${k}" title="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-label="Página ${k === 'claro' ? 'clara' : 'escura'}" aria-pressed="${(document.documentElement.dataset.tema === 'escuro') === (k === 'escuro')}">${ic(i)}<span>${t}</span></button>`)}</div>`;
 const sinc = () => (lendo ? 'Atualizando...' : falhou ? 'Sem conexão, tentar de novo' : D.em ? `Atualizado às ${hora(D.em)}` : 'Aguardando');
@@ -54,7 +57,7 @@ function desenhar({ so } = {}) {
   if (t.montar) { if (so && montada === t) return t.renovar(); desmonta(); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = 'inicio'; document.title = `${TELAS[est.tela][0]} · Painel PSAI`; montada = t; return t.montar(conteudo); }
   if (!so) fecharBlocos();
   if (so !== 'corpo') {
-    if (!so) { pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
+    if (!so) { conteudo.classList.add('chegando'); clearTimeout(desenhar.t); desenhar.t = setTimeout(() => conteudo.classList.remove('chegando'), 1100); pinta(conteudo, html`<div id="topo"></div><div id="barra"></div><div id="corpo" class="corpo"></div>`); conteudo.dataset.tela = est.tela; conteudo.dataset.aba = est.aba || 'inicio'; document.title = `${t.nome?.() || TELAS[est.tela][0]} · Painel PSAI`; }
     pinta($('#topo'), t.topo());
     pinta($('#barra'), t.semBarra ? '' : barra(facetasTela(), { antes: t.antes?.() || '', busca: t.busca, semPeriodo: t.semPeriodo, semTestes: t.semTestes }));
   } else pinta($('#topo'), t.topo());
@@ -62,7 +65,7 @@ function desenhar({ so } = {}) {
   abrirBlocos(conteudo); polegares(so ? conteudo : document); if (!so) chegar(conteudo); // a tela só "chega" quando a pessoa troca de tela
   if (!suspenso.hidden && suspenso.classList.contains('lado-f')) pintaFiltros();
 }
-function esqueleto() { pinta(conteudo, html`<div class="esq" aria-label="Carregando os dados"><i class="a"></i><i class="b"></i><div>${[1, 2, 3, 4, 5, 6, 7, 8].map(() => html`<i></i>`)}</div><i class="c"></i></div>`); }
+function esqueleto() { pinta(conteudo, html`<div class="lendo" role="status"><div class="esfera"></div><b>Lendo os dados...</b></div>`); esfera($('.esfera', conteudo)); }
 
 async function atualizar(quieto) {
   if (lendo) return; lendo = true; marcaSinc(); if (!D.pronto) esqueleto();
@@ -187,13 +190,13 @@ const muda = (k, v) => { v == null || v === '' ? est.q.delete(k) : est.q.set(k, 
 const zeraPag = () => { for (const t of Object.values(est.tabs || {})) t.pag = 0; };
 const ACOES = {
   menu() { document.body.classList.add('menu-aberto'); $('#veu').hidden = false; $('#lateral a')?.focus(); }, 'fechar-menu'() { document.body.classList.remove('menu-aberto'); $('#veu').hidden = true; },
-  recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); polegares(document, true); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
+  recolher() { if (innerWidth <= 900) return ACOES['fechar-menu'](); const r = document.documentElement.toggleAttribute('data-recolhido'); const b = $('[data-acao=recolher]', lateral), t = `${r ? 'Abrir' : 'Encolher'} menu (Ctrl B)`; if (b) { b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-expanded', !r); } polegares(document, true); try { localStorage.setItem('psai.menu', r ? '1' : ''); } catch { /* segue */ } },
   tema(b) { const t = b.dataset.v; document.documentElement.dataset.tema = t; $('meta[name=theme-color]').content = t === 'claro' ? '#f1f3f9' : '#0c0e14'; try { localStorage.setItem('psai.tema', t); } catch { /* segue */ } for (const x of $$('[data-acao=tema]')) x.setAttribute('aria-pressed', x.dataset.v === t); $$('.cores').forEach((c) => polegares(c)); noite(); },
   async sair() { await sair(); pedirEntrada(); }, atualizar: () => atualizar(), buscar: abrirBusca, 'fechar-busca'() { paleta.close(); },
   periodo: (b) => abrirMenu(b, menuPeriodo(), 'Período'), filtros() { !suspenso.hidden && suspenso.classList.contains('lado-f') ? fecharMenu(true) : abrirFiltros(); }, 'fechar-filtros'() { fecharMenu(true); },
   tirar(b) { const k = b.dataset.f, s = escolha(k).filter((x) => x !== b.dataset.v); est.q.delete(k); for (const x of s) est.q.append(k, x); zeraPag(); gravar(); desenhar({ so: 'tudo' }); $('.fichas button, [data-acao=filtros]')?.focus(); },
   atalho(b) { const [p, d, a] = chaves(); est.q.delete(d); est.q.delete(a); muda(p, b.dataset.k); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); },
-  filtrar(b) { const k = b.dataset.f, v = b.dataset.v, s = escolha(k); est.q.delete(k); if (!(s.length === 1 && s[0] === v)) est.q.append(k, v); zeraPag(); gravar(); desenhar({ so: 'tudo' }); },
+  filtrar(b) { const k = b.dataset.f, v = b.dataset.v, s = escolha(k); est.q.delete(k); if (v && !(s.length === 1 && s[0] === v)) est.q.append(k, v); zeraPag(); gravar(); const x = b.closest('.rot-quem')?.scrollLeft; desenhar({ so: 'tudo' }); if (x != null && $('.rot-quem')) { $('.rot-quem').scrollLeft = x; $(`.rot-quem [data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); } },
   param(b) { muda(b.dataset.k, b.dataset.v); desenhar({ so: 'tudo' }); $(`[data-acao=param][data-v="${CSS.escape(b.dataset.v)}"]`)?.focus(); },
   dia(b) { const d = b.dataset.v, [p, i, f] = chaves(), ja = est.q.get(p) === 'livre' && est.q.get(i) === d && est.q.get(f) === d; est.q.set('m', d.slice(0, 7)); if (ja) { est.q.delete(i); est.q.delete(f); muda(p, null); } else { est.q.set(i, d); est.q.set(f, d); muda(p, 'livre'); } desenhar({ so: 'tudo' }); $(`[data-acao=dia][data-v="${d}"]`)?.focus(); },
   limpar() { for (const f of tela().facetas) est.q.delete(f.k); est.q.delete('testes'); muda('q', null); desenhar({ so: 'tudo' }); if (suspenso.hidden) $('#q')?.focus(); },
@@ -232,6 +235,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.id === 'f-senha') salvarSenha(f); if (f.dataset.form === 'ac') acoes.enviar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.body.dataset.fora) { e.preventDefault(); paleta.open ? paleta.close() : abrirBusca(); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !document.body.dataset.fora && innerWidth > 900) { e.preventDefault(); ACOES.recolher(); }
   if (e.key === 'Escape') { if (!suspenso.hidden) { e.preventDefault(); fecharMenu(true); } else if (document.body.classList.contains('menu-aberto')) ACOES['fechar-menu'](); }
   if (e.key === 'Enter' && e.target.matches?.('tr[data-acao]')) ACOES[e.target.dataset.acao]?.(e.target);
   if (paleta.open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) { const l = $$('#br a, #br button'), i = l.indexOf(document.activeElement); if (e.key === 'Enter' && i < 0) { e.preventDefault(); l[0]?.click(); } if (e.key !== 'Enter') { e.preventDefault(); (l[i + (e.key === 'ArrowDown' ? 1 : -1)] || $('#bq')).focus(); } }
@@ -243,7 +247,6 @@ setInterval(() => { if (!document.hidden && usuario() && D.pronto) atualizar(tru
 document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario() && D.pronto && Date.now() - D.em > A_CADA) atualizar(true); });
 
 /* ── início ── */
-try { if (localStorage.getItem('psai.menu')) document.documentElement.setAttribute('data-recolhido', ''); } catch { /* segue */ }
 const linkSenha = /^#senha=([\w-]{20,200})$/.exec(location.hash)?.[1];
 if (linkSenha) { history.replaceState(null, '', location.pathname); pedirSenha(linkSenha); }
 else retomar().then((ok) => (ok ? abrirPainel() : pedirEntrada()), () => pedirEntrada('Não deu para conferir sua entrada. Veja a internet.'));

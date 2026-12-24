@@ -28,11 +28,11 @@ let medindo; addEventListener('resize', () => { clearTimeout(medindo); medindo =
 document.fonts?.ready.then(() => polegares(document, true));
 
 /* ── chegada de uma tela nova: só o que está à vista ── */
-const PECAS = '.cab,.abas,.barra,.fichas,.divide,.secao,.dobras,.kpi,.telha,.col,.aviso,.falhas,.corpo>.card,.corpo>*>.card:not(.telha),.ag-l>*,.ag-d>*,.criativos>*';
+const PECAS = '.cab,.abas,.barra,.fichas,.divide,.secao,.dobras,.kpi,.telha,.col,.aviso,.falhas,.rot-quem,.rot-b>header,.rot-c,.corpo>.card,.corpo>*>.card:not(.telha),.ag-l>*,.ag-d>*,.criativos>*';
 const visivel = (e, alt) => { const r = e.getBoundingClientRect(); return r.width && r.top < alt && r.bottom > 0 && r.left < innerWidth && r.right > 0; };
 export function chegar(raiz) {
   if (parado()) return;
-  const alt = innerHeight, l = $$(PECAS, raiz).filter((e) => !e.parentElement.closest('.card,.dobras,.kpi') && visivel(e, alt));
+  const alt = innerHeight, longe = new Set($$('.rot-b', raiz).filter((e) => !visivel(e, alt))), l = $$(PECAS, raiz).filter((e) => !longe.has(e.closest('.rot-b')) && !e.parentElement.closest('.card,.dobras,.kpi') && visivel(e, alt));
   const tr = $$('.trilho i,.faixa i', raiz).filter((e) => visivel(e, alt)).slice(0, 40), pl = $$('.pilhas', raiz).filter((e) => visivel(e, alt)), rs = $$('.rosca svg,.med svg', raiz).filter((e) => visivel(e, alt));
   const nu = $$('.kpi-v,.hero-n strong,.telha strong,.med strong', raiz).filter((e) => visivel(e, alt)).slice(0, 12);
   l.slice(0, 24).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: Math.min(i, 10) * 45, easing: SUAVE, fill: 'backwards' }));
@@ -40,6 +40,7 @@ export function chegar(raiz) {
   // poucas colunas crescem uma a uma; muitas, o grupo inteiro, para não pesar
   pl.forEach((g) => { const cs = $$('.pilha>div', g), junto = cs.length > 45; (junto ? [g] : cs).forEach((e, i) => { e.style.transformOrigin = '50% 100%'; e.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 700, delay: 160 + i * 14, easing: SUAVE, fill: 'backwards' }); }); });
   rs.forEach((e) => e.animate([{ opacity: 0, transform: 'rotate(-50deg) scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 850, delay: 160, easing: SUAVE, fill: 'backwards' }));
+  $$('.rot-h .rosto', raiz).filter((e) => visivel(e, alt)).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px) scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 260 + i * 30, easing: MOLA, fill: 'backwards' }));
   nu.forEach(contar);
 }
 

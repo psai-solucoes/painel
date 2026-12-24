@@ -1,9 +1,11 @@
 // Peças visuais usadas em todas as telas: ícones, números, barras, colunas, tabelas e filtros.
 import { est } from './filtros.js';
 import { html, bruto as _b, n, pt, pct, dm, semana, dia, hora, TRACO, semAcento, conta, link } from './util.js';
+import { marca } from './marcas.js';
 
 const I = {
   casa: '<path d="M4.5 11 12 4.500 19.500 11v7a1.800 1.800 0 0 1-1.800 1.800H6.300A1.800 1.800 0 0 1 4.500 18v-7Z"/><path d="M10 19.500v-5h4v5"/>',
+  relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', banco: '<ellipse cx="12" cy="6.500" rx="7" ry="2.800"/><path d="M5 6.500v11c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800v-11M5 12c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800"/>', fone: '<path d="M6.500 4.500h2.700l1.400 3.700-1.800 1.300a10 10 0 0 0 5.700 5.700l1.300-1.800 3.700 1.400v2.700a2 2 0 0 1-2.200 2A15.500 15.500 0 0 1 4.500 6.700a2 2 0 0 1 2-2.200Z"/>', carta: '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="m4.500 7.500 7.500 5.500 7.500-5.500"/>',
   form: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>', crm: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.6-5 5.5-5s5.1 1.8 5.5 5M15.5 5.200a3 3 0 0 1 0 5.600M17 14.200c2 .6 3.2 2.2 3.5 4.8"/>',
   camp: '<path d="M4 10v4h3l7 4V6l-7 4H4ZM17.5 9.500a3.5 3.5 0 0 1 0 5"/>', quadro: '<rect x="4" y="4.5" width="4.5" height="15" rx="1.5"/><rect x="10" y="4.5" width="4.5" height="10" rx="1.5"/><rect x="16" y="4.5" width="4.5" height="12.5" rx="1.5"/>',
   lista: '<path d="M4 7h16M4 12h16M4 17h16"/>', graf: '<path d="M5 19V11M10 19V5M15 19v-6M20 19V9"/>', busca: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
@@ -41,7 +43,7 @@ function faisca(v) {
 }
 export const cartao = (titulo, corpo, { sub, classe = '', nota } = {}) => html`<section class="card ${classe}"><div class="card-h"><h2>${titulo}</h2>${sub ? html`<span class="sub">${sub}</span>` : ''}</div>${corpo}${nota ? html`<p class="nota">${nota}</p>` : ''}</section>`;
 // Lista de endereços com copiar e abrir. O WhatsApp não mostra o endereço, só os botões.
-export const elos = (l) => html`<ul class="elos">${l.map((x) => { const u = link(x.url); return u ? html`<li><div><b>${x.nome}</b>${x.nota ? html`<small>${x.nota}</small>` : ''}${x.oculta_url ? '' : html`<code>${x.url.replace(/^https?:\/\/(www\.)?/, '')}</code>`}</div><span><button type="button" class="bt2" data-acao="copiar" data-v="${x.url}" aria-label="Copiar o link ${x.nome}">${ic('copia')}Copiar</button><a class="ico-bt" href="${u}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${x.nome}" title="Abrir">${ic('fora')}</a></span></li>` : ''; })}</ul>`;
+export const elos = (l) => html`<ul class="elos">${l.map((x) => { const u = link(x.url); return u ? html`<li>${marca(x.nome, u)}<div><b>${x.nome}</b>${x.nota ? html`<small>${x.nota}</small>` : ''}${x.oculta_url ? '' : html`<code>${x.url.replace(/^https?:\/\/(www\.)?/, '')}</code>`}</div><span><button type="button" class="bt2" data-acao="copiar" data-v="${x.url}" aria-label="Copiar o link ${x.nome}">${ic('copia')}Copiar</button><a class="ico-bt" href="${u}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${x.nome}" title="Abrir">${ic('fora')}</a></span></li>` : ''; })}</ul>`;
 // Detalhes fechados: cada linha mostra o título e um resumo; o conteúdo abre no lugar. itens: [id, título, resumo, corpo]
 export const dobras = (itens, { titulo = 'Ver mais detalhes', aberta } = {}) => { const l = itens.filter(Boolean); return l.length ? html`<section class="dobras"><h2>${titulo}</h2>${l.map(([id, t, r, c]) => { const k = `${est.tela}-${est.aba}-${id}`; return html`<details data-dobra="${k}" ${est.abertos?.[k] ?? aberta === id ? _b('open') : ''}><summary><b>${t}</b><span>${r || ''}</span>${ic('seta')}</summary><div class="dobra-c">${c}</div></details>`; })}</section>` : ''; };
 export const vazio = (t, s) => html`<div class="vazio"><b>${t}</b>${s ? html`<p>${s}</p>` : ''}</div>`;

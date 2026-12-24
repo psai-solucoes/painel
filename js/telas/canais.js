@@ -1,4 +1,5 @@
 // Canais: por qual método cada lead foi alcançado, quantos por dia e quanto cada canal converte.
+import { comMarca } from '../marcas.js';
 import { D } from '../dados.js';
 import { html, n, pct, pt, brl, dur, dm, semana, conta, mediana, csv, plural, hoje, TRACO } from '../util.js';
 import { cabeca, kpis, cartao, barras, colunas, funil, tabelaH, delta, vazio, dobras } from '../pecas.js';
@@ -26,7 +27,7 @@ const num = (k, t) => ({ k, t, num: 1, v: (x) => x[k], c: (x) => n(x[k]) });
 const taxa = (k, t, a, b) => ({ k, t, num: 1, v: (x) => pct(x[a], x[b]), c: (x) => pt(pct(x[a], x[b])) });
 const reais = (k, t) => ({ k, t, num: 1, v: (x) => x[k] || null, c: (x) => (x[k] ? brl(x[k]) : TRACO) });
 const soDe = (x) => ({ ...x, vis: x.visitas || null });
-const cols = (rot, resumo) => [{ k: 'nome', t: rot, v: (x) => x.nome, c: (x) => html`<b>${x.nome}</b>${x.sub ? html`<small class="abaixo">${x.sub}</small>` : ''}` }, { ...num('leads', 'Alcançados'), padrao: 'desc' }, num('falou', 'Conversaram'), taxa('tf', '% conversa', 'falou', 'leads'), num('diag', 'Marcados'), taxa('td', '% marca', 'diag', 'leads'), { ...num('feitos', 'Feitos'), extra: !resumo }, num('venda', 'Vendas'),
+const cols = (rot, resumo) => [{ k: 'nome', t: rot, v: (x) => x.nome, c: (x) => (rot === 'Canal' ? comMarca(x.nome, x.sub) : html`<b>${x.nome}</b>${x.sub ? html`<small class="abaixo">${x.sub}</small>` : ''}`) }, { ...num('leads', 'Alcançados'), padrao: 'desc' }, num('falou', 'Conversaram'), taxa('tf', '% conversa', 'falou', 'leads'), num('diag', 'Marcados'), taxa('td', '% marca', 'diag', 'leads'), { ...num('feitos', 'Feitos'), extra: !resumo }, num('venda', 'Vendas'),
   ...(resumo ? [] : [num('perdido', 'Perdidos'), { k: 'levou', t: 'Responde em', num: 1, v: (x) => x.levou, c: (x) => dur(x.levou) }, { ...num('vis', 'Visitas'), c: (x) => (x.vis ? n(x.vis) : TRACO) }, reais('gasto', 'Gasto'), reais('cpl', 'Custo/lead'), reais('cpd', 'Custo/marcado')].map((c) => ({ ...c, extra: 1 })))];
 const monta = (xs, inv, f) => [...new Set([...xs.map(f), ...inv.map(f)])].map((k) => { const d = xs.filter((x) => f(x) === k), l = d.filter(ehLead); return soDe({ nome: k, ...soma(d, inv.filter((i) => f(i) === k)), levou: mediana(l.map((x) => x.t.lead_levou_min)), sub: (d[0] || {}).pago || /^Anúncios/.test(k) ? (d.some(ehLead) ? PAGO : `${PAGO} · ainda sem leads`) : d.length ? `${ORG} · ${[...new Set(d.map((x) => quem(x).toLowerCase()))].join(' e ')}` : `${ORG} · ainda sem leads` }); });
 
@@ -104,6 +105,6 @@ function diario(l, per) {
 }
 function mensagens(per) {
   const ms = trocas(per), ls = conta(ms, (i) => i.metodo).map(([nome]) => { const d = ms.filter((i) => i.metodo === nome), e = d.filter((i) => i.direcao === 'enviada'); return { nome, env: e.length, toc: leadsDe(e), resp: leadsDe(d.filter(real)) }; });
-  return cartao('Mensagens por canal', tabelaH('msgs', [{ k: 'nome', t: 'Canal', v: (x) => x.nome, c: (x) => html`<b>${x.nome}</b>` }, { ...num('env', 'Enviadas'), padrao: 'desc' }, num('toc', 'Leads'), num('resp', 'Responderam'), taxa('tr', 'Taxa', 'resp', 'toc')], ls, est.tabs?.msgs || {}, { vazioT: 'Nenhuma mensagem com esses filtros.' }), { nota: 'Aqui um lead chamado em dois canais aparece nos dois.' });
+  return cartao('Mensagens por canal', tabelaH('msgs', [{ k: 'nome', t: 'Canal', v: (x) => x.nome, c: (x) => comMarca(x.nome) }, { ...num('env', 'Enviadas'), padrao: 'desc' }, num('toc', 'Leads'), num('resp', 'Responderam'), taxa('tr', 'Taxa', 'resp', 'toc')], ls, est.tabs?.msgs || {}, { vazioT: 'Nenhuma mensagem com esses filtros.' }), { nota: 'Aqui um lead chamado em dois canais aparece nos dois.' });
 }
 export const planilha = () => { csv('psai-canais', ultimo.cs.map((c) => [c.t, (x) => { const v = c.v(x); return typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : v; }]), ultimo.ls); };
