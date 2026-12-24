@@ -1,7 +1,7 @@
 // Entrada e leitura no banco. A senha só vai para o servidor; aqui fica apenas a chave pública,
 // que não lê nada sem uma conta liberada (as regras de acesso são do banco).
-const URL_BASE = 'https://lqxnyfloljgzoagmytuq.supabase.co';
-const CHAVE_PUBLICA = 'sb_publishable_YsoI0MAcxxvTbKSmn5TZvA_bGzL444Q';
+const URL_BASE = 'https://repzgpplmafjpgwslcao.supabase.co';
+const CHAVE_PUBLICA = 'sb_publishable_xsiYQgEB4qfwIHfMgTV2RQ__Fn5heqs';
 const DOMINIO = '@painel.psai.local';
 const GUARDA = 'psai.painel.sessao';
 
@@ -22,9 +22,9 @@ function guardar(s, lembrar) {
   try { (lembrar ? localStorage : sessionStorage).setItem(GUARDA, JSON.stringify(sessao)); } catch { /* só na memória */ }
 }
 
-async function auth(caminho, corpo, token) {
+async function auth(caminho, corpo, token, metodo = 'POST') {
   const r = await fetch(`${URL_BASE}/auth/v1/${caminho}`, {
-    method: 'POST', cache: 'no-store',
+    method: metodo, cache: 'no-store',
     headers: { apikey: CHAVE_PUBLICA, 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
     body: JSON.stringify(corpo ?? {}),
   });
@@ -37,6 +37,14 @@ export async function entrar(usuario, senha, lembrar) {
   const u = usuario.trim().toLowerCase();
   const j = await auth('token?grant_type=password', { email: u.includes('@') ? u : u + DOMINIO, password: senha });
   guardar({ ...j, usuario: u }, lembrar);
+}
+// Primeiro acesso ou senha nova: o link de uso único vira uma entrada e, com ela, a senha é gravada.
+let doLink = null;
+export async function criarSenha(codigo, senha) {
+  doLink ??= await auth('verify', { type: 'recovery', token_hash: codigo });
+  await auth('user', { password: senha }, doLink.access_token, 'PUT');
+  guardar({ ...doLink, usuario: (doLink.user?.email || '').replace(DOMINIO, '') }, false);
+  doLink = null;
 }
 export async function sair() {
   const t = sessao?.access_token;

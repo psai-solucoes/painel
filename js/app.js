@@ -1,4 +1,4 @@
-import { entrar, sair, retomar, quandoSair, usuario } from './api.js';
+import { entrar, criarSenha, sair, retomar, quandoSair, usuario } from './api.js';
 import { D, carregar, esquecer } from './dados.js';
 import { html, bruto, pinta, $, $$, hora, semAcento, quando, avisar, n } from './util.js';
 import { ic, LOGO, opcoes, combina, selo } from './pecas.js';
@@ -84,6 +84,21 @@ async function tentarEntrar(f) {
   const b = $('button.bt', f), erro = $('.erro', f); if (b.disabled) return; b.disabled = true; b.textContent = 'Entrando...'; erro.textContent = '';
   try { await entrar(f.usuario.value, f.senha.value, f.lembrar.checked); f.senha.value = ''; delete document.body.dataset.fora; entrada.close(); abrirPainel(); }
   catch (e) { erro.textContent = e.status === 400 ? 'Usuário ou senha não conferem.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para entrar agora. Confira a internet.'; if (e.status === 400) f.senha.select(); b.disabled = false; b.textContent = 'Entrar'; }
+}
+// Link de uso único (#senha=...): a pessoa cria a própria senha. O código sai do endereço na hora.
+function pedirSenha(codigo) {
+  document.body.dataset.fora = '1';
+  const campo = (nome, rotulo) => html`<label>${rotulo}<span class="senha"><input name="${nome}" type="password" autocomplete="new-password" minlength="10" maxlength="72" required><button type="button" class="ico-bt" data-acao="ver-senha" aria-label="Mostrar a senha" aria-pressed="false">${ic('olho')}</button></span></label>`;
+  pinta(entrada, html`<form id="f-senha" method="dialog">${LOGO}<h1 id="entrada-t">Crie a sua senha</h1><p>Use pelo menos 10 caracteres, com letras e números. O link vale uma vez só.</p>${campo('senha', 'Senha nova')}${campo('senha2', 'Repita a senha')}<p class="erro" role="alert"></p><button class="bt">Salvar e entrar</button>${cores()}</form><img src="img/degraus.webp" width="746" height="900" alt="">`);
+  $('#f-senha').dataset.codigo = codigo; if (!entrada.open) entrada.showModal(); $('[name=senha]', entrada).focus();
+}
+async function salvarSenha(f) {
+  const b = $('button.bt', f), erro = $('.erro', f), s = f.senha.value; if (b.disabled) return;
+  if (s.length < 10 || !/\p{L}/u.test(s) || !/\d/.test(s)) { erro.textContent = 'Use pelo menos 10 caracteres, com letras e números.'; return; }
+  if (s !== f.senha2.value) { erro.textContent = 'As duas senhas estão diferentes.'; return; }
+  b.disabled = true; b.textContent = 'Salvando...'; erro.textContent = '';
+  try { await criarSenha(f.dataset.codigo, s); f.reset(); delete document.body.dataset.fora; entrada.close(); abrirPainel(); }
+  catch (e) { erro.textContent = e.message === 'otp_expired' || e.status === 403 ? 'Este link não vale mais. Peça outro.' : e.status === 422 ? 'Escolha outra senha: esta é fraca ou já foi usada.' : e.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'Não deu para salvar agora. Confira a internet.'; b.disabled = false; b.textContent = 'Salvar e entrar'; }
 }
 quandoSair(() => pedirEntrada('Sua entrada venceu. Entre de novo.'));
 function abrirPainel() { rota(true); atualizar(true); }
@@ -182,7 +197,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'bq') achar(e.target.value);
   if (e.target.matches('[data-acha]')) achaOpcao(e.target);
 });
-document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.dataset.form === 'ac') acoes.enviar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
+document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; if (f.id === 'f-entrar') tentarEntrar(f); if (f.id === 'f-senha') salvarSenha(f); if (f.dataset.form === 'ac') acoes.enviar(f); if (f.dataset.form === 'livre') { const [p, d, a] = chaves(); est.q.set(d, f.de.value); est.q.set(a, f.ate.value); muda(p, 'livre'); fecharMenu(); desenhar({ so: 'tudo' }); $('[data-acao=periodo]').focus(); } });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.body.dataset.fora) { e.preventDefault(); paleta.open ? paleta.close() : abrirBusca(); }
   if (e.key === 'Escape') { if (!suspenso.hidden) { e.preventDefault(); fecharMenu(true); } else if (document.body.classList.contains('menu-aberto')) ACOES['fechar-menu'](); }
@@ -197,4 +212,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && us
 
 /* ── início ── */
 try { if (localStorage.getItem('psai.menu')) document.documentElement.setAttribute('data-recolhido', ''); } catch { /* segue */ }
-retomar().then((ok) => (ok ? abrirPainel() : pedirEntrada()), () => pedirEntrada('Não deu para conferir sua entrada. Veja a internet.'));
+const linkSenha = /^#senha=([\w-]{20,200})$/.exec(location.hash)?.[1];
+if (linkSenha) { history.replaceState(null, '', location.pathname); pedirSenha(linkSenha); }
+else retomar().then((ok) => (ok ? abrirPainel() : pedirEntrada()), () => pedirEntrada('Não deu para conferir sua entrada. Veja a internet.'));
