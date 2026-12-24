@@ -15,7 +15,7 @@ const LOGOS = {
 };
 const acha = (t) => { for (const p of pedacos(t)) { const l = LOGOS[chave(p)]; if (l) return l; } return null; };
 const doEndereco = (u) => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return /(^|\.)psaisolucoes\.com\.br$/.test(h) ? 'psai' : acha(h.split('.').slice(0, -1).join(' ').replace(/ com$/, '')); } catch { return null; } };
-const RESERVA = [[/telefone|ligac/, 'fone'], [/e ?-?mail/, 'carta'], [/busca/, 'busca'], [/site|pagina/, 'painel'], [/formulario|briefing/, 'form'], [/agenda/, 'cal']];
+const RESERVA = [[/telefone|ligac/, 'fone'], [/e ?-?mail/, 'carta'], [/busca/, 'busca'], [/site|pagina/, 'mundo'], [/formulario|briefing/, 'form'], [/contratar/, 'form'], [/agenda|calend/, 'cal'], [/painel/, 'painel'], [/funciona|aliment/, 'bussola'], [/video|grava/, 'video'], [/chave|senha/, 'olho']];
 const quadro = (l) => html`<span class="marca ${l[1] ? 'cheia' : ''}"><img src="img/marcas/${l[0]}.svg" alt="" width="24" height="24" loading="lazy" decoding="async"></span>`;
 /** O quadrinho com o logo. Sem logo conhecido, vai a marca da PSAI (endereço nosso) ou um ícone. */
 export function marca(nome, url) {

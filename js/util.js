@@ -50,7 +50,7 @@ export function faz(t) {
   if (m < 1) return 'agora';
   if (m < 60) return `${Math.floor(m)} min`;
   if (m < 1440) return `${Math.floor(m / 60)} h`;
-  return `${Math.floor(m / 1440)} d`;
+  return plural(Math.floor(m / 1440), 'dia', 'dias');
 }
 
 export const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -72,6 +72,6 @@ let relogio;
 // Com a ficha aberta, o resto da página não aceita clique: o aviso entra na ficha e sobe por cima (popover).
 let caixa = null;
 function poe(a) { if (!a.showPopover) return; if (a.matches(':popover-open')) a.hidePopover(); const casa = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).pop() || document.body; if (a.parentNode !== casa) casa.append(a); a.showPopover(); }
-export function avisar(t, bt) { const a = (caixa ||= $('#aviso')); pinta(a, bt ? html`<span>${t}</span><button type="button" data-acao="${bt.acao}" data-id="${bt.id}">${bt.t}</button>` : t); a.hidden = false; poe(a); clearTimeout(relogio); relogio = setTimeout(() => { a.hidden = true; if (a.matches?.(':popover-open')) a.hidePopover(); }, bt ? 10e3 : 3500); }
+export function avisar(t, bt) { const a = (caixa ||= $('#aviso')), mau = /^(Não|Sem|Escolha|Falt)/.test(t), i = bruto(`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mau ? 'M12 7v6M12 16.500v.1' : 'm7.500 12.500 3 3 6-6.500'}"/></svg>`); a.dataset.tom = mau ? 'ruim' : 'bom'; pinta(a, bt ? html`${i}<span>${t}</span><button type="button" data-acao="${bt.acao}" data-id="${bt.id}">${bt.t}</button>` : html`${i}<span>${t}</span>`); a.hidden = false; poe(a); clearTimeout(relogio); relogio = setTimeout(() => { a.hidden = true; if (a.matches?.(':popover-open')) a.hidePopover(); }, bt ? 10e3 : 3500); }
 // A ficha redesenha tudo por dentro: devolve o aviso que estava aberto nela.
 export function reporAviso() { if (caixa && !caixa.hidden && !caixa.isConnected) poe(caixa); }

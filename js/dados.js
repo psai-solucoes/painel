@@ -4,14 +4,14 @@ import { semAcento, maiuscula, agrupa, dia, TRACO } from './util.js';
 
 export const ETAPAS = ['Sem contato', 'Contato feito', 'Em conversa', 'Diagnóstico agendado', 'Diagnóstico feito', 'Proposta', 'Venda'];
 export const COLUNAS = [...ETAPAS, 'Perdido'];
-export const STATUS = { novo: 'Novo', contatado: 'Contatado', conversando: 'Conversando', respondeu: 'Respondeu', horario_proposto: 'Horário proposto', reuniao_marcada: 'Reunião marcada', devolvido: 'Devolvido', perdido: 'Perdido', nao_contatar: 'Não contatar', em_espera: 'Em espera', aberto: 'Aberto', ganho: 'Ganho', teste: 'Teste' };
+export const STATUS = { novo: 'Novo', contatado: 'Contatado', conversando: 'Conversando', respondeu: 'Respondeu', horario_proposto: 'Horário proposto', reuniao_marcada: 'Reunião marcada', nao_compareceu: 'Não compareceu', diagnostico_feito: 'Diagnóstico feito', devolvido: 'Devolvido', perdido: 'Perdido', nao_contatar: 'Não contatar', em_espera: 'Em espera', aberto: 'Aberto', ganho: 'Ganho', teste: 'Teste' };
 export const FAIXAS = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
 export const CANAIS = { whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Instagram', instagram_direct: 'Instagram', linkedin: 'LinkedIn', telefone: 'Telefone' };
 export const SITUACOES = { concluiu: 'Concluiu', fora: 'Fora do perfil', parcial: 'Parou com WhatsApp', abandonou: 'Parou no meio', abriu: 'Só abriu', agora: 'Preenchendo agora' };
 export const REUNIAO = { marcada: 'Marcada', remarcada: 'Remarcada', realizada: 'Realizada', cancelada: 'Cancelada', faltou: 'Faltou', no_show: 'Faltou', semreg: 'Falta registrar' };
 export const AUTO = { ligada: 'Ligada', agendada: 'Programada', falhou: 'Falhou', concluida: 'Concluída', pausada: 'Pausada', cancelada: 'Cancelada', removida: 'Removida' };
 export const chegada = (l) => (!l ? 'Sem lead' : l.pago ? 'Campanha' : l.formulario ? 'Orgânico' : 'Prospecção');
-const ORIGENS = { solides: 'Sólides', infojobs: 'InfoJobs', outro_site_de_vagas: 'Outros sites de vagas', linkedin: 'LinkedIn', google_maps: 'Google Maps', diretorio: 'Diretórios', site_empresa: 'Site da empresa', gupy: 'Gupy', formulario_psai: 'Formulário PSAI', outro: 'Outra' };
+const ORIGENS = { solides: 'Sólides', infojobs: 'InfoJobs', outro_site_de_vagas: 'Outros sites de vagas', linkedin: 'LinkedIn', google_maps: 'Google Maps', diretorio: 'Diretórios', site_empresa: 'Site da empresa', gupy: 'Gupy', formulario_psai: 'Formulário PSAI', indicacao: 'Indicação', outro: 'Outra' };
 const FORMS = { checagem: 'Antes de contratar', briefing: 'Briefing da empresa', 'checagem-teste': 'Teste: Antes de contratar', 'briefing-teste': 'Teste: Briefing', 'pre-diagnostico-teste': 'Teste: Pré-diagnóstico' };
 const MET_CONVERSA = { whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Direct do Instagram', instagram_direct: 'Direct do Instagram', linkedin: 'LinkedIn', telefone: 'Telefone' };
 const MET_CODIGO = { 'email-assinatura': 'E-mail', 'ig-bio': 'Link na bio', 'ig-stories': 'Stories e posts', 'li-perfil': 'LinkedIn', 'li-post': 'LinkedIn', 'site-botao': 'Site da PSAI' };
@@ -48,6 +48,9 @@ const C_TEMPO = 'lead_id,primeira_mensagem_em,primeira_resposta_em,min_ate_1o_co
 const C_REU = 'id,lead_id,situacao,inicio,fim,duracao_min,titulo,link_video,plataforma,origem,modalidade,convidado_nome,empresa,antecedencia_horas,motivo_remarcacao,lembrete_12h_em,confirmacao_1h_em,sdr,campaign_id,o_que_trouxe,marcada_em,ultima_marcacao_em,realizada_em,faltou_em,cancelada_em,briefing_respondido_em,confirmada_pelo_lead_em,vezes_remarcada,motivo_cancelamento,origem_codigo,teste,criado_em,uid,gravacao_url,transcricao_fonte';
 
 // O nome do anúncio termina com o código do texto (_a1, _b2). O criativo é o nome sem esse código.
+const semNome = (o, id) => `${o} sem nome, final ${String(id).slice(-4)}`;
+// ==palavra== é só o destaque do formulário: não aparece no painel.
+const limpo = (s) => (typeof s === 'string' ? s : s?.default || s?.['pt-BR'] || s?.pt || '').replace(/==/g, '').trim();
 export const criativo = (a) => (a ? a.replace(/_[a-z]\d{1,2}$/i, '') : null);
 export const formato = (c) => { const t = semAcento(c); return /carross?el|carousel/.test(t) ? 'Carrossel' : /reel|video/.test(t) ? 'Vídeo' : /stor(y|ies)/.test(t) ? 'Stories' : /estatic|imagem|foto/.test(t) ? 'Imagem' : TRACO; };
 
@@ -58,7 +61,7 @@ const NAO_SAI = { ja_confirmada_na_hora: 'já confirmada', ja_confirmada_na_conv
 export function lembretes(r, fila, avulsos) {
   const t = (x) => new Date(x).getTime();
   return [...fila.filter((a) => AVISOS[a.tipo] && a.reuniao_inicio && t(a.reuniao_inicio) === t(r.inicio) && !(a.tipo === 'agendou_sdr' && a.situacao === 'cancelada')).map((a) => ({ t: AVISOS[a.tipo], lembra: !/^agendou/.test(a.tipo), em: a.enviada_em || a.enviar_em, sit: a.situacao === 'enviada' ? 'enviado' : /^(pendente|enviando|reservada)$/.test(a.situacao) ? 'programado' : a.situacao === 'cancelada' ? 'não vai sair' : 'não saiu', motivo: a.situacao === 'cancelada' ? NAO_SAI[a.motivo] || null : null })),
-    ...avulsos.filter((a) => ['agendada', 'concluida'].includes(a.situacao)).map((a) => ({ t: 'Lembrete avulso do SDR', lembra: true, em: a.proxima, sit: a.situacao === 'agendada' ? 'programado' : 'enviado', motivo: null }))]
+    ...avulsos.filter((a) => ['agendada', 'concluida'].includes(a.situacao)).map((a) => ({ t: 'Lembrete avulso', lembra: true, em: a.proxima, sit: a.situacao === 'agendada' ? 'programado' : 'enviado', motivo: null }))]
     .sort((a, b) => ((a.em || '') < (b.em || '') ? -1 : 1));
 }
 
@@ -87,10 +90,10 @@ export async function carregar() {
 
   const nomeCamp = new Map(invest.filter((i) => i.campaign_id && i.campanha_nome).map((i) => [i.campaign_id, i.campanha_nome]));
   for (const f of funil) if (f.campaign_id && f.utms?.utm_campaign && !nomeCamp.has(f.campaign_id)) nomeCamp.set(f.campaign_id, f.utms.utm_campaign);
-  const campanha = (id) => (id ? nomeCamp.get(id) || `Campanha ${id}` : null);
+  const campanha = (id) => (id ? nomeCamp.get(id) || semNome('Campanha', id) : null);
   const nomeAd = new Map(invest.filter((i) => i.ad_id && i.anuncio_nome).map((i) => [i.ad_id, i.anuncio_nome]));
   for (const f of funil) if (f.ad_id && f.utms?.utm_content && !nomeAd.has(f.ad_id)) nomeAd.set(f.ad_id, f.utms.utm_content);
-  const anuncio = (id) => (id ? nomeAd.get(id) || `Anúncio ${id}` : null);
+  const anuncio = (id) => (id ? nomeAd.get(id) || semNome('Anúncio', id) : null);
   for (const i of invest) { i.valor_brl = Number(i.valor_brl) || 0; i.campanha = campanha(i.campaign_id) || i.campanha_nome || 'Sem nome'; i.anuncio = i.anuncio_nome || anuncio(i.ad_id); i.conjunto = i.conjunto_nome || null; i.criativo = criativo(i.anuncio); }
   const pago = (u) => /paid|cpc|ads|anuncio/i.test(u?.utm_medium || '');
 
@@ -134,8 +137,8 @@ export async function carregar() {
   for (const v of versoes) {
     const perguntas = new Map(), telas = [];
     for (const p of v.definicao?.pages || []) {
-      telas.push({ nome: p.name, titulo: (p.title || '').replace(/==/g, '') || (p.name === 'capa' ? 'Capa' : maiuscula(p.name)) }); // ==palavra== é só o destaque do formulário
-      const desce = (es) => { for (const e of es || []) { if (e.elements) desce(e.elements); else if (e.type !== 'html' && e.visible !== false && !/^(wpp|consentimento)/.test(e.name)) perguntas.set(e.name, { nome: e.name, titulo: e.title || e.name, tipo: e.type, tela: p.name, opcoes: (e.choices || []).map((c) => (typeof c === 'object' ? { v: c.value, t: c.text || c.value } : { v: c, t: c })) }); } };
+      telas.push({ nome: p.name, titulo: limpo(p.title) || (p.name === 'capa' ? 'Capa' : maiuscula(p.name)) }); // ==palavra== é só o destaque do formulário
+      const desce = (es) => { for (const e of es || []) { if (e.elements) desce(e.elements); else if (e.type !== 'html' && e.visible !== false && !/^(wpp|consentimento)/.test(e.name)) perguntas.set(e.name, { nome: e.name, titulo: limpo(e.title) || e.name, tipo: e.type, tela: p.name, opcoes: (e.choices || []).map((c) => (typeof c === 'object' ? { v: c.value, t: limpo(c.text) || c.value } : { v: c, t: c })) }); } };
       desce(p.elements);
     }
     tVer.set(v.id, { ...v, definicao: null, telas, perguntas });
@@ -151,7 +154,7 @@ export async function carregar() {
     x.inicio = f.criada_em; x.dia = dia(f.criada_em); x.fim = f.concluida_em || r.concluido_em || null;
     const telas = form?.ver?.telas || []; const k = telas.findIndex((t) => t.nome === f.tela_nome);
     x.nivel = k >= 0 ? k : Math.min(f.tela ?? 0, Math.max(0, telas.length - 1));
-    x.parou = f.tela_titulo && f.tela_titulo !== f.tela_nome ? f.tela_titulo : telas[x.nivel]?.titulo || 'Capa';
+    x.parou = f.tela_titulo && f.tela_titulo !== f.tela_nome ? limpo(f.tela_titulo) : telas[x.nivel]?.titulo || 'Capa';
     const respondeu = Object.keys(d).some((q) => ver?.perguntas.has(q));
     x.comecou = x.nivel > 0 || !form?.temCapa || respondeu;
     const recente = Date.now() - new Date(s.atualizada_em || f.criada_em) < 15 * 6e4;
@@ -197,7 +200,7 @@ export async function carregar() {
   function prepara(r) {
     const l = r.lead; r.estado = r.sit === 'marcada' && new Date(r.fim || r.inicio) < Date.now() - 36e5 ? 'semreg' : r.sit;
     r.nome = l?.titulo || r.empresa || r.convidado_nome || 'Sem identificação'; r.pessoa = l?.nome_contato || r.convidado_nome || null; r.nomeSdr = nomeSdr(r.sdr || l?.sdr);
-    r.chegada = chegada(l); r.campanha = l?.campanha || campanha(r.campaign_id); r.criativo = l?.criativo || null; r.como = r.origem === 'formulario' ? 'Pelo próprio lead, no site' : r.origem === 'sdr' ? 'Na conversa com o SDR' : r.origem === 'link_direto' ? 'Link direto da agenda' : 'Outro jeito';
+    r.chegada = chegada(l); r.campanha = l?.campanha || campanha(r.campaign_id); r.criativo = l?.criativo || null; r.como = r.origem === 'formulario' ? 'Pelo próprio lead, no site' : r.origem === 'sdr' ? 'Na conversa com o responsável' : r.origem === 'link_direto' ? 'Link direto da agenda' : 'Outro jeito';
     // Quem marca sozinho pelo formulário já escolheu o horário: conta como confirmada, sem esperar resposta.
     r.conf = r.confirmada_pelo_lead_em ? 'Lead confirmou' : r.origem === 'formulario' ? 'Marcou pelo formulário' : 'Sem confirmação'; r.confirmada = r.conf !== 'Sem confirmação';
     r.trouxe = r.o_que_trouxe ? trouxe.get(r.o_que_trouxe) || r.o_que_trouxe : l?.pago ? `Anúncio${formato(r.criativo) !== TRACO ? `: ${formato(r.criativo).toLowerCase()}` : ''}` : 'Não informado';
@@ -209,6 +212,8 @@ export async function carregar() {
   // As do banco rodam a cada minuto, então chegam somadas por dia; as dos agentes, uma a uma.
   const ocDe = agrupa(ocorr, (o) => o.chave), diasDeAuto = agrupa(autoDias, (o) => o.chave);
   for (const a of autos) {
+    a.nome = String(a.nome || '').replace(/\s*\(webhook\)/i, '');
+    a.quando = maiuscula(String(a.quando || '').trim()).replace(/(?<!\dh(?:\d\d)?|\d:\d\d) às (?=\d)/g, ', ').replace(/\s*\(xx:[^)]*\)/i, '').replace(/\bmin\b/g, 'minutos').replace(/, 24 ?h$/i, ', dia e noite');
     a.oc = [...(ocDe.get(a.chave) || []).map((o) => ({ em: o.em, dia: dia(o.em), n: 1, falha: o.ok ? 0 : 1, detalhe: o.detalhe, auto: a })), ...(diasDeAuto.get(a.chave) || []).map((o) => ({ em: o.ultima, dia: o.dia, n: Number(o.ok) + Number(o.falha), falha: Number(o.falha), detalhe: null, auto: a }))].sort((x, y) => (x.em < y.em ? 1 : -1));
     a.ultima = a.oc[0]?.em || null; a.sit = a.situacao === 'concluida' && a.oc[0]?.falha ? 'falhou' : a.situacao;
     a.busca = semAcento([a.nome, a.descricao, a.responsavel, a.quando].join(' ')); a.digitos = '';

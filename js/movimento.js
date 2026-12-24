@@ -28,7 +28,7 @@ let medindo; addEventListener('resize', () => { clearTimeout(medindo); medindo =
 document.fonts?.ready.then(() => polegares(document, true));
 
 /* ── chegada de uma tela nova: só o que está à vista ── */
-const PECAS = '.cab,.abas,.barra,.fichas,.divide,.secao,.dobras,.kpi,.telha,.col,.aviso,.falhas,.rot-quem,.rot-b>header,.rot-c,.corpo>.card,.corpo>*>.card:not(.telha),.ag-l>*,.ag-d>*,.criativos>*';
+const PECAS = '.cab,.abas,.barra,.fichas,.divide,.secao,.dobras,.kpi,.telha,.col,.aviso,.falhas,.rot-quem,.rot-b>header,.rot-c,.corpo>.card,.corpo>*>.card:not(.telha),.colunas>*>.card,.ag-l>*,.ag-d>*,.criativos>*';
 const visivel = (e, alt) => { const r = e.getBoundingClientRect(); return r.width && r.top < alt && r.bottom > 0 && r.left < innerWidth && r.right > 0; };
 export function chegar(raiz) {
   if (parado()) return;

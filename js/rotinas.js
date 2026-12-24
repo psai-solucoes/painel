@@ -1,7 +1,7 @@
 // As automações em jeito de agenda, como a tela Rotinas da Central: o dia de hoje no relógio e, depois, cada uma pelo motivo que a faz começar.
 import { est, escolha } from './filtros.js';
 import { D, AUTO } from './dados.js';
-import { html, bruto, pinta, $, n, dia, hoje, hora, semana, difDias, semAcento, plural, conta } from './util.js';
+import { html, bruto, pinta, $, n, dia, hoje, hora, semana, difDias, semAcento, plural, conta, maiuscula } from './util.js';
 import { ic, selo } from './pecas.js';
 import { rosto, corDe } from './rostos.js';
 
@@ -36,8 +36,13 @@ function falta(a, t) {
   for (let d = 0; d < 8; d++) if (l.dias.includes((t.dia + d) % 7)) for (const h of l.horas) { const m = d * 1440 + h - t.min; if (m >= 0 && (menor == null || m < menor)) menor = m; }
   return menor;
 }
-const emQuanto = (m) => (m < 1 ? 'agora' : m < 60 ? `em ${m} min` : `em ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
-const diaBonito = (d, h) => { const k = difDias(h, d); return k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : k === -1 ? 'Ontem' : `${DIAS_T[semana(d)].slice(0, 3)}, ${Number(d.slice(8))} de ${MESES[Number(d.slice(5, 7)) - 1]}`; };
+/** Quando roda de novo, em palavras: "Hoje, 17h00", "Quando acontecer". */
+export function vem(a) {
+  const t = agora(), l = ler(a), m = falta(a, t); if (l.tipo === 'aviso') return 'Quando acontecer'; if (l.tipo === 'intervalo') return 'Sem parar'; if (m == null) return null;
+  const c = t.min + m; return `${diaBonito(new Date(Date.parse(`${t.data}T12:00Z`) + Math.floor(c / 1440) * 864e5).toISOString().slice(0, 10), t.data)}, ${horaDe(c % 1440)}`;
+}
+const emQuanto = (m) => (m < 1 ? 'agora' : m < 60 ? `em ${m} min` : `em ${Math.floor(m / 60)} h${m < 180 && m % 60 ? ` ${m % 60} min` : ''}`);
+const diaBonito = (d, h) => { const k = difDias(h, d); return k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : k === -1 ? 'Ontem' : `${maiuscula(DIAS_T[semana(d)].slice(0, 3))}, ${d.slice(8)}/${d.slice(5, 7)}`; };
 const viva = (a) => a.sit === 'ligada' || a.sit === 'agendada';
 
 /** Os rostos para filtrar por quem faz. Mexe no mesmo filtro "Quem faz" da tela, que fica no endereço. */
@@ -71,14 +76,14 @@ function cartaoDe(a, t, conta) {
   <div class="rot-mais">${a.descricao ? html`<p>${a.descricao}</p>` : ''}<dl><div><dt>Situação</dt><dd>${selo(AUTO[a.sit], a.sit)}</dd></div><div><dt>Quando roda</dt><dd>${frase}</dd></div>${conta(a).map(([r, v]) => html`<div><dt>${r}</dt><dd>${v}</dd></div>`)}</dl></div></details>`;
 }
 const MAX = 24;
-const lista = (l, t, conta) => html`<div class="rot-l">${l.slice(0, MAX).map((a) => cartaoDe(a, t, conta))}</div>${l.length > MAX ? html`<p class="nota">Aqui vão ${MAX} de ${n(l.length)}. As outras estão na tabela logo abaixo.</p>` : ''}`;
+const lista = (l, t, conta) => html`<div class="rot-l">${l.slice(0, MAX).map((a) => cartaoDe(a, t, conta))}</div>${l.length > MAX ? html`<p class="nota">Mostrando ${MAX} de ${n(l.length)}. As outras estão na tabela abaixo.</p>` : ''}`;
 
 /** As automações vivas, pelo motivo. conta(a) devolve os números de cada uma: [[rótulo, valor]]. */
 export function porMotivo(l, conta) {
   const t = agora(), vivas = l.filter(viva), de = (...ts) => vivas.filter((a) => ts.includes(ler(a).tipo)), cedo = (a, b) => (falta(a, t) ?? 1e9) - (falta(b, t) ?? 1e9);
   const bloco = (nome, sub, x) => (x.length ? html`<section class="rot-b"><header><h2>${nome}</h2><p>${sub}</p></header>${lista(x, t, conta)}</section>` : '');
   return html`${bloco('Quando algo acontece', 'Um aviso chega e a automação começa na hora.', de('aviso'))}${bloco('Com hora marcada', 'Começa sozinha no dia e no horário.', de('horario', 'outro').sort(cedo))}
-  ${bloco('De tempos em tempos', 'Fica de olho e confere sem parar.', de('intervalo').sort((a, b) => ler(a).cada - ler(b).cada))}${bloco('Uma vez só', 'Já está na agenda. Depois de feita, sai da lista.', de('data').sort(cedo))}`;
+  ${bloco('De tempos em tempos', 'Confere sem parar, o dia todo.', de('intervalo').sort((a, b) => ler(a).cada - ler(b).cada))}${bloco('Uma vez só', 'Já está na agenda. Depois de feita, sai daqui.', de('data').sort(cedo))}`;
 }
 /** O que está parado, para as dobras do fim da tela: [id, título, resumo, corpo]. */
 export function paradas(l, conta) {

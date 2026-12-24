@@ -3,7 +3,8 @@
 import { rpc, enviarArquivo, baixarArquivo } from './api.js';
 import { D, ETAPAS, REUNIAO } from './dados.js';
 import { html, $, reais, data, quando, avisar, dia, hoje, somaDias, n } from './util.js';
-import { ic } from './pecas.js';
+import { ic, tic, fatos, cuida } from './pecas.js';
+import { rosto } from './rostos.js';
 
 export const SOCIOS = ['Pedro', 'Anderson', 'Leandro'];
 const GUARDA = 'psai.painel.autor';
@@ -28,10 +29,10 @@ const ERROS = {
   sem_permissao: 'Esta conta não pode registrar ações.', autor_invalido: 'Escolha quem está registrando.', lead_nao_encontrado: 'Lead não encontrado.',
   reuniao_nao_encontrada: 'Reunião não encontrada.', reuniao_ainda_nao_comecou: 'A reunião ainda não começou.',
   reuniao_do_calcom: 'Essa reunião foi marcada pelo Cal.com: remarque ou cancele por lá.', data_invalida: 'Escolha uma data no futuro.',
-  motivo_obrigatorio: 'Escreva o motivo.', link_invalido: 'O link da gravação precisa começar com https://', transcricao_grande_demais: 'A transcrição passou do limite de 300 mil letras.',
-  etapa_invalida: 'Etapa inválida.', use_venda: 'Para Venda, use "Venda fechada" com o valor.', motivo_invalido: 'Escolha um motivo da lista.',
-  sdr_invalido: 'Escolha um SDR da lista.', valor_invalido: 'Coloque um valor maior que zero.', arquivo_invalido: 'Arquivo inválido.',
-  arquivo_nao_encontrado: 'O arquivo não chegou. Tente enviar de novo.', texto_obrigatorio: 'Escreva o texto.', acao_desconhecida: 'Ação desconhecida.',
+  motivo_obrigatorio: 'Escreva o motivo.', link_invalido: 'O link da gravação precisa começar com https://', transcricao_grande_demais: 'A transcrição é longa demais: o limite é de 300 mil letras.',
+  etapa_invalida: 'Escolha uma etapa da lista.', use_venda: 'Para marcar uma venda, use "Venda fechada" e coloque o valor.', motivo_invalido: 'Escolha um motivo da lista.',
+  sdr_invalido: 'Escolha um responsável da lista.', valor_invalido: 'Coloque um valor maior que zero.', arquivo_invalido: 'Esse arquivo não serve. Use PDF, Word ou imagem.',
+  arquivo_nao_encontrado: 'O arquivo não chegou. Tente enviar de novo.', texto_obrigatorio: 'Escreva o texto.', acao_desconhecida: 'O painel não reconheceu essa ação.',
   acao_nao_encontrada: 'Ação não encontrada.', ja_desfeita: 'Essa ação já foi desfeita.', nao_desfaz: 'Essa ação não tem como desfazer.',
   antiga_demais: 'Só dá para desfazer ações dos últimos 7 dias.', tem_acao_mais_nova: 'Desfaça antes a ação mais nova deste lead.',
 };
@@ -40,25 +41,26 @@ function erroTexto(e) {
   if (ja) return `Essa reunião já está como "${(REUNIAO[ja[1]] || ja[1]).toLowerCase()}".`;
   if (ERROS[c]) return ERROS[c];
   if (e?.status === 413 || /too large|exceeded/i.test(c)) return 'O arquivo passou de 20 MB.';
-  if (/mime|type/i.test(c)) return 'Esse tipo de arquivo não vale. Use PDF, Word ou imagem.';
+  if (/mime|type/i.test(c)) return 'Esse arquivo não serve. Use PDF, Word ou imagem.';
   if (e?.status === 403 || e?.status === 401) return 'Esta conta não pode registrar ações.';
   return e instanceof TypeError ? 'Sem conexão. Confira a internet e tente de novo.' : 'Não deu para gravar agora. Tente de novo.';
 }
 const ROT = {
   reuniao_realizada: 'Reunião aconteceu', reuniao_faltou: 'Lead não apareceu', reuniao_remarcar: 'Reunião remarcada', reuniao_cancelar: 'Reunião cancelada',
   registro_call: 'Gravação e transcrição', etapa: 'Etapa mudada', perdido: 'Marcado como perdido', nao_contatar: 'Não contatar mais', pausar: 'Pausado',
-  trocar_sdr: 'SDR trocado', venda: 'Venda fechada', contrato: 'Contrato anexado', contrato_remover: 'Contrato removido', nota: 'Anotação', ligacao: 'Ligação registrada', link_briefing: 'Link do briefing gerado',
+  trocar_sdr: 'Responsável trocado', venda: 'Venda fechada', contrato: 'Contrato anexado', contrato_remover: 'Contrato removido', nota: 'Anotação', ligacao: 'Ligação registrada', link_briefing: 'Link do briefing gerado',
 };
 const OK = { ...ROT, reuniao_realizada: 'Pronto: reunião marcada como feita', reuniao_faltou: 'Pronto: falta registrada', registro_call: 'Gravação e transcrição salvas', nota: 'Anotação salva', etapa: 'Etapa mudada', venda: 'Venda registrada', link_briefing: 'Link do briefing pronto' };
 
 /* ── peças ── */
-const chips = () => html`<div class="ac-quem" role="group" aria-label="Quem está registrando"><span>Registrando como</span>${SOCIOS.map((s) => html`<button type="button" data-acao="ac" data-f="quem" data-v="${s}" aria-pressed="${quem() === s}">${s}</button>`)}</div>`;
+const chips = () => html`<div class="ac-quem" role="group" aria-label="Quem está registrando"><span>Registrando como</span>${SOCIOS.map((s) => html`<button type="button" data-acao="ac" data-f="quem" data-v="${s}" aria-pressed="${quem() === s}">${rosto(s)}${s}</button>`)}</div>`;
 const campo = (rot, c, dica) => html`<label>${rot}${c}${dica ? html`<small class="ac-dica">${dica}</small>` : ''}</label>`;
 function form(f, titulo, campos, botao, { reu = '', aviso = '', perigo = false } = {}) {
   return html`<form class="ac-f" data-form="ac" data-f="${f}" data-reu="${reu}" novalidate><b class="ac-t">${titulo}</b>${chips()}${aviso ? html`<p class="ac-dica">${aviso}</p>` : ''}${campos || ''}
   <p class="ac-erro" role="alert">${S.erro}</p><div class="ac-bts"><button class="bt${perigo ? ' perigo' : ''}" ${S.ocupado ? html`disabled` : ''}>${S.ocupado ? 'Gravando...' : botao}</button><button type="button" class="bt2" data-acao="ac" data-f="fechar">Cancelar</button></div></form>`;
 }
-const bt = (f, t, { reu = '', tom = '', lead = '' } = {}) => html`<button type="button" class="bt2${tom ? ' ' + tom : ''}" data-acao="ac" data-f="${f}" data-reu="${reu}" data-lead="${lead}" aria-expanded="${S.abre === (reu ? `${f}:${reu}` : f)}">${t}</button>`;
+const ICONE = { realizada: 'ok', faltou: 'x', remarcar: 'cal', cancelar: 'x', call: 'video', venda: 'trofeu', contrato: 'form', contrato_remover: 'x', nota: 'texto', ligacao: 'fone', link_briefing: 'elo', etapa: 'fluxo', trocar_sdr: 'pessoa', pausar: 'relogio', perdido: 'x', nao_contatar: 'x' };
+const bt = (f, t, { reu = '', tom = '', lead = '' } = {}) => html`<button type="button" class="bt2${tom ? ' ' + tom : ''}" data-acao="ac" data-f="${f}" data-reu="${reu}" data-lead="${lead}" aria-expanded="${S.abre === (reu ? `${f}:${reu}` : f)}">${ICONE[f] ? ic(ICONE[f]) : ''}${t}</button>`;
 const fora = (u, t) => html`<a class="bt2" href="${u}" target="_blank" rel="noopener noreferrer">${t}${ic('fora')}</a>`;
 const opcoes = (l, sel) => l.map(([v, t]) => html`<option value="${v}" ${v === sel ? html`selected` : ''}>${t}</option>`);
 // Datas digitadas valem no horário de Brasília (sem horário de verão desde 2019), em qualquer computador.
@@ -102,13 +104,13 @@ function formReuniao(r, k, det) {
 export const temNegocio = (l) => !!(l.reunioes.length || l.status === 'ganho' || l.valor_venda || l.contrato_path);
 export function negocio(l) {
   const k = S.abre, ganho = l.status === 'ganho';
-  const linhas = [['Valor da venda', l.valor_venda != null ? html`<b>${reais(l.valor_venda)}</b>` : 'Ainda não informado'], ['Fechada em', l.venda_em ? data(l.venda_em) : null],
-    ['Contrato', l.contrato_path ? html`<button type="button" class="copia" data-acao="ac" data-f="baixar">${l.contrato_nome || 'contrato'}${ic('baixa')}</button>` : 'Nenhum anexado']].filter(([, v]) => v != null);
-  return html`<dl class="dados">${linhas.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>
-  <div class="ac-g">${bt('venda', ganho ? 'Mudar valor da venda' : 'Venda fechada', { tom: ganho ? '' : 'bom' })}${bt('contrato', l.contrato_path ? 'Trocar contrato' : 'Anexar contrato')}${l.contrato_path ? bt('contrato_remover', 'Tirar contrato') : ''}</div>
+  const linhas = [['Valor da venda', l.valor_venda != null ? reais(l.valor_venda) : html`<i class="fraco">Ainda não informado</i>`, 'cifra', l.valor_venda != null ? 'bom' : 'neutro'], ['Fechada em', l.venda_em ? data(l.venda_em) : null, 'cal', 'bom'],
+    ['Contrato', l.contrato_path ? html`<button type="button" class="copia" data-acao="ac" data-f="baixar">${l.contrato_nome || 'Baixar o contrato'}${ic('baixa')}</button>` : html`<i class="fraco">Nenhum anexado</i>`, 'form', l.contrato_path ? 'bom' : 'neutro']];
+  return html`${fatos(linhas)}
+  <div class="ac-g">${bt('venda', ganho ? 'Mudar valor da venda' : 'Venda fechada', { tom: ganho ? '' : 'bom' })}${bt('contrato', l.contrato_path ? 'Trocar contrato' : 'Anexar contrato')}${l.contrato_path ? bt('contrato_remover', 'Remover contrato') : ''}</div>
   ${k === 'venda' ? form('venda', ganho ? 'Mudar valor da venda' : 'Venda fechada', html`${campo('Valor (R$)', html`<input name="valor" inputmode="decimal" required value="${l.valor_venda != null ? String(l.valor_venda).replace('.', ',') : ''}" placeholder="Ex.: 4.500,00">`)}${campo('Data do fechamento', html`<input type="date" name="em" value="${dia(l.venda_em) || hoje()}" max="${hoje()}">`)}`, 'Salvar venda', { aviso: ganho ? '' : 'O lead vai para Venda e as mensagens automáticas param.' }) : ''}
-  ${k === 'contrato' ? form('contrato', 'Anexar contrato', campo('Arquivo', html`<input type="file" name="arquivo" required accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp">`, 'PDF, Word ou imagem, até 20 MB. Fica numa pasta fechada: só a conta dos sócios abre.'), 'Enviar contrato') : ''}
-  ${k === 'contrato_remover' ? form('contrato_remover', 'Tirar o contrato deste lead', '', 'Tirar contrato', { perigo: true, aviso: 'O arquivo continua guardado; só deixa de aparecer aqui. Dá para desfazer.' }) : ''}`;
+  ${k === 'contrato' ? form('contrato', 'Anexar contrato', campo('Arquivo', html`<input type="file" name="arquivo" required accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp">`, 'PDF, Word ou imagem, até 20 MB. Só a conta dos sócios consegue abrir.'), 'Enviar contrato') : ''}
+  ${k === 'contrato_remover' ? form('contrato_remover', 'Remover o contrato deste lead', '', 'Remover contrato', { perigo: true, aviso: 'O arquivo continua guardado e só deixa de aparecer aqui. Dá para desfazer.' }) : ''}`;
 }
 
 /* ── aba Ações da ficha ── */
@@ -117,27 +119,29 @@ export function aba(l) {
   const k = S.abre, sdrs = (D.sdrs || []).map((s) => [s.sdr, s.nome]);
   const pausa = l.status === 'em_espera' && l.em_espera_ate ? `Pausado até ${data(l.em_espera_ate)}` : null;
   const lead = {
-    nota: () => form('nota', 'Anotar', campo('Anotação', html`<textarea name="texto" rows="4" required maxlength="5000"></textarea>`), 'Salvar anotação', { aviso: 'Fica no Histórico do lead, com o seu nome.' }),
+    nota: () => form('nota', 'Anotar', campo('Anotação', html`<textarea name="texto" rows="4" required maxlength="5000"></textarea>`), 'Salvar anotação', { aviso: 'A anotação fica no Histórico do lead, com o seu nome.' }),
     ligacao: () => form('ligacao', 'Registrar ligação', html`${campo('Quem ligou', html`<select name="direcao">${opcoes([['enviada', 'Nós ligamos'], ['recebida', 'O lead ligou']], 'enviada')}</select>`)}${campo('Como foi (opcional)', html`<textarea name="texto" rows="3" maxlength="5000"></textarea>`)}`, 'Registrar'),
-    link_briefing: () => form('link_briefing', 'Gerar link do briefing', '', 'Gerar link', { aviso: 'Gera o link pessoal do briefing deste lead. O painel não manda nada para ele.' }),
-    etapa: () => form('etapa', 'Mudar etapa', campo('Etapa', html`<select name="etapa">${opcoes(ETAPAS.filter((e) => e !== 'Venda').map((e) => [e, e]), l.etapa)}</select>`, 'Para Venda, use "Venda fechada", que pede o valor.'), 'Mudar etapa'),
+    link_briefing: () => form('link_briefing', 'Gerar link do briefing', '', 'Gerar link', { aviso: 'O link é pessoal deste lead. O painel não manda nada para ele: copie e envie você.' }),
+    etapa: () => form('etapa', 'Mudar etapa', campo('Etapa', html`<select name="etapa">${opcoes(ETAPAS.filter((e) => e !== 'Venda').map((e) => [e, e]), l.etapa)}</select>`, 'Para marcar uma venda, use "Venda fechada", que pede o valor.'), 'Mudar etapa'),
     perdido: () => form('perdido', 'Marcar como perdido', html`${campo('Motivo', html`<select name="motivo" required><option value="">Escolha</option>${opcoes((D.motivos || []).map((m) => [m.codigo, m.texto]), l.motivo_perda)}</select>`)}${campo('Detalhe (opcional)', html`<input name="detalhe" maxlength="500">`)}`, 'Marcar perdido', { perigo: true, aviso: 'As mensagens automáticas para este lead param.' }),
-    pausar: () => form('pausar', 'Pausar até uma data', campo('Volta em', html`<input type="date" name="ate" required min="${somaDias(hoje(), 1)}" value="${somaDias(hoje(), 30)}">`), 'Pausar', { aviso: 'O SDR não manda nada até essa data.' }),
+    pausar: () => form('pausar', 'Pausar até uma data', campo('Volta em', html`<input type="date" name="ate" required min="${somaDias(hoje(), 1)}" value="${somaDias(hoje(), 30)}">`), 'Pausar', { aviso: 'O responsável não manda nada até essa data.' }),
     nao_contatar: () => form('nao_contatar', 'Não contatar mais', campo('Detalhe (opcional)', html`<input name="detalhe" maxlength="500">`), 'Não contatar mais', { perigo: true, aviso: 'O lead sai de todas as mensagens automáticas. Dá para desfazer.' }),
-    trocar_sdr: () => form('trocar_sdr', 'Trocar o SDR', campo('Novo SDR', html`<select name="sdr">${opcoes(sdrs, l.sdr)}</select>`), 'Trocar SDR', { aviso: 'As reuniões futuras e as mensagens que ainda vão sair passam para o novo SDR.' }),
+    trocar_sdr: () => form('trocar_sdr', 'Trocar o responsável', campo('Novo responsável', html`<select name="sdr">${opcoes(sdrs, l.sdr)}</select>`), 'Trocar responsável', { aviso: 'As próximas reuniões e as mensagens que ainda vão sair passam para o novo responsável.' }),
   };
-  const grupo = (titulo, itens, nota) => html`<section class="bl"><h3>${titulo}</h3>${nota ? html`<p class="ac-dica">${nota}</p>` : ''}<div class="ac-g">${itens.map(([f, t, tom]) => bt(f, t, { tom }))}</div>${itens.some(([f]) => f === k) ? lead[k]() : ''}</section>`;
+  const grupo = (titulo, itens, nota) => html`<section class="bl"><h3>${titulo}</h3>${nota || ''}<div class="ac-g">${itens.map(([f, t, tom]) => bt(f, t, { tom }))}</div>${itens.some(([f]) => f === k) ? lead[k]() : ''}</section>`;
   return html`${chips()}
   <section class="bl"><h3>Negócio</h3>${negocio(l)}</section>
   ${grupo('Registrar', [['nota', 'Anotar'], ['ligacao', 'Registrar ligação'], ['link_briefing', 'Gerar link do briefing']])}
   ${S.briefing ? html`<div class="ac-link"><span>${S.briefing}</span><button type="button" class="bt2" data-acao="copiar" data-v="${S.briefing}">Copiar</button></div>` : ''}
-  ${grupo('Situação do lead', [['etapa', 'Mudar etapa'], ['trocar_sdr', 'Trocar SDR'], ['pausar', pausa ? 'Mudar pausa' : 'Pausar até data'], ['perdido', 'Marcar perdido', 'ruim'], ['nao_contatar', 'Não contatar mais', 'ruim']], [`Etapa: ${l.etapa || 'Sem contato'}`, `SDR: ${l.nomeSdr}`, pausa, l.status === 'nao_contatar' ? 'Marcado para não contatar' : null].filter(Boolean).join(' · '))}
-  <section class="bl"><h3>Últimas ações no painel</h3>${ultimas()}</section>`;
+  ${grupo('Situação do lead', [['etapa', 'Mudar etapa'], ['trocar_sdr', 'Trocar responsável'], ['pausar', pausa ? 'Mudar pausa' : 'Pausar até uma data'], ['perdido', 'Marcar perdido', 'ruim'], ['nao_contatar', 'Não contatar mais', 'ruim']], fatos([['Etapa', l.etapa || 'Sem contato', 'fluxo', 'azul'], ['Responsável', cuida(l.sdr ? l.nomeSdr : null), 'pessoa'], ['Pausa', pausa, 'relogio', 'alerta'], ['Contato', l.status === 'nao_contatar' ? 'Marcado para não contatar' : null, 'x', 'ruim']]))}
+  <section class="bl"><h3>Últimas ações registradas</h3>${ultimas()}</section>`;
 }
+const DE = { reuniao_realizada: 'realizada', reuniao_faltou: 'faltou', reuniao_remarcar: 'remarcar', reuniao_cancelar: 'cancelar', registro_call: 'call' };
+const TOM = { reuniao_realizada: 'bom', venda: 'bom', contrato: 'bom', reuniao_faltou: 'ruim', reuniao_cancelar: 'ruim', perdido: 'ruim', nao_contatar: 'ruim', pausar: 'alerta', nota: 'neutro' };
 function ultimas() {
   const u = S.ultimas; if (!u) return html`<div class="carrega"><i></i></div>`;
-  if (!u.length) return html`<p class="ac-dica">Nenhuma ação registrada pelo painel ainda.</p>`;
-  return html`<ul class="ac-u">${u.map((a) => html`<li><span><b>${a.desfeita_em ? html`<s>${ROT[a.acao] || a.acao}</s>` : ROT[a.acao] || a.acao}</b><small>${a.autor} · ${quando(a.em)}${a.desfeita_em ? ` · desfeita em ${quando(a.desfeita_em)}` : ''}</small></span>${a.desfaz ? html`<button type="button" class="bt2" data-acao="desfazer" data-id="${a.id}">Desfazer</button>` : ''}</li>`)}</ul><p class="ac-dica">Desfaz a mais nova primeiro, até 7 dias depois.</p>`;
+  if (!u.length) return html`<div class="recado">${tic('gira', 'neutro')}<p class="txt">Nenhuma ação registrada ainda. O que você gravar aqui aparece nesta lista e pode ser desfeito.</p></div>`;
+  return html`<ul class="ac-u">${u.map((a) => html`<li>${tic(ICONE[DE[a.acao] || a.acao] || 'ok', a.desfeita_em ? 'neutro' : TOM[a.acao] || 'azul')}<span><b>${a.desfeita_em ? html`<s>${ROT[a.acao] || a.acao}</s>` : ROT[a.acao] || a.acao}</b><small>${a.autor} · ${quando(a.em)}${a.desfeita_em ? ` · desfeita em ${quando(a.desfeita_em)}` : ''}</small></span>${a.desfaz ? html`<button type="button" class="bt2" data-acao="desfazer" data-id="${a.id}">Desfazer</button>` : ''}</li>`)}</ul><p class="ac-dica">Dá para desfazer até 7 dias depois, começando pela mais nova.</p>`;
 }
 async function lerUltimas(id) {
   S.lendoU = true;

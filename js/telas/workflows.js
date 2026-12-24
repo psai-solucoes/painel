@@ -3,13 +3,18 @@
 import { polegares } from '../movimento.js';
 import { pedir, ouvir } from '../api.js';
 import { html, bruto, pinta, $, $$, n, dm, dia, hora, avisar } from '../util.js';
-import { ic } from '../pecas.js';
+import { ic, tic } from '../pecas.js';
+import { rosto } from '../rostos.js';
+import { esfera } from '../esfera.js';
 
 export const facetas = [], base = () => [], semBarra = true;
 
-const TIPOS = { bot: ['Bot faz', 'bo'], socio: ['Sócio decide ou faz', 'so'], sistema: ['Lead, cliente ou sistema', 'si'], fim: ['Perdido ou encerrado', 'fi'], ok: ['Concluído', 'ok'], aberto: ['Falta definir', 'fi'] };
+// tipo da caixa: o que aparece na legenda, a cor no mapa, o ícone e o tom dele
+const TIPOS = { bot: ['Agente faz', 'bo', 'robo', 'azul'], socio: ['Sócio faz ou decide', 'so', 'pessoa', 'alerta'], sistema: ['Lead, cliente ou sistema', 'si', 'mundo', 'ciano'], fim: ['Encerrado', 'fi', 'x', 'neutro'], ok: ['Concluído', 'ok', 'ok', 'bom'], aberto: ['Falta definir', 'fi', 'duvida', 'ruim'] };
+const sinal = (c, k = c.tipo) => tic(c.forma && k === 'sistema' ? 'duvida' : TIPOS[k][2], TIPOS[k][3]);
+const cara = (c) => (c.tipo === 'bot' && !/s[óo]cio|,| e /i.test(c.t) && !/^SDR/.test(c.t) ? rosto(c.t) : sinal(c));
 const cor = (t) => `--c:var(--${TIPOS[t][1]});--f:${t === 'aberto' ? 'transparent' : `var(--${TIPOS[t][1]}-f)`}`;
-const LADO = 384, CEL = 900;
+const LADO = 404, CEL = 900;
 const quando = (t) => `${dm(dia(t))}, ${hora(t)}`;
 const numero = (v) => (typeof v === 'number' ? n(v) : v);
 const celular = () => innerWidth <= CEL;
@@ -35,10 +40,10 @@ async function ler(forca) {
   } catch (e) {
     if (v !== conta || r !== raiz || !raiz || e.message === 'sem sessão') return;
     falhou = true; if (forca && mundo) avisar('Sem conexão. Mostrando os últimos números lidos.');
-    if (mundo) pintaVivo(); else pinta($('.wf-palco', raiz), html`<div class="vazio alto"><b>Não deu para ler o mapa.</b><p>Confira a internet e tente de novo.</p><button type="button" class="bt" data-wf="reler">Tentar de novo</button></div>`);
+    if (mundo) pintaVivo(); else pinta($('.wf-palco', raiz), html`<div class="vazio alto">${tic('alerta', 'ruim')}<b>Não deu para abrir o mapa</b><p>Confira a internet e tente de novo.</p><button type="button" class="bt" data-wf="reler">Tentar de novo</button></div>`);
   } finally { if (forca) girando(false); }
 }
-const girando = (on) => { const b = raiz && $('.wf-at', raiz); if (!b) return; b.dataset.gira = on; b.disabled = on; $('span', b).textContent = on ? 'Atualizando...' : 'Atualizar workflows'; };
+const girando = (on) => { const b = raiz && $('.wf-at', raiz); if (!b) return; b.dataset.gira = on; b.disabled = on; $('span', b).textContent = on ? 'Atualizando' : 'Atualizar'; };
 // Vários avisos seguidos viram uma leitura só.
 const mudou = () => { if (!junta) junta = setTimeout(() => { junta = 0; if (raiz) ler(); }, 1500); };
 const liga = () => { desliga ??= ouvir('painel-workflows', mudou, (v) => { aoVivo = v; pintaHora(); }); };
@@ -46,7 +51,8 @@ const solta = () => { desliga?.(); desliga = null; aoVivo = false; clearTimeout(
 
 export function montar(el) {
   raiz = el; limpa = new AbortController();
-  pinta(el, html`<div class="wf"><header class="wf-topo"><h1>Workflows</h1><nav class="seg" role="group" aria-label="Ir para uma parte do mapa"></nav><button type="button" class="bt2 wf-at" data-wf="atualiza" title="Ler o mapa e os números de novo agora">${ic('gira')}<span>Atualizar workflows</span></button></header><div class="wf-palco"><p class="wf-espera">Abrindo o mapa...</p></div></div>`);
+  pinta(el, html`<div class="wf"><header class="wf-topo"><div><h1>Workflows</h1><p class="sobre">Quem faz, quem decide e o que está andando agora</p></div><nav class="seg" role="group" aria-label="Ir para uma parte do mapa"></nav><button type="button" class="bt2 wf-at" data-wf="atualiza" title="Ler o mapa e os números de novo agora">${ic('gira')}<span>Atualizar</span></button></header><div class="wf-palco"><div class="lendo" role="status"><div class="esfera"></div><b>Abrindo o mapa</b></div></div></div>`);
+  if (!(M && V)) esfera($('.esfera', el));
   el.addEventListener('click', clique, { signal: limpa.signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) solta(); else liga(); }, { signal: limpa.signal });
   if (M && V) desenha();
@@ -62,12 +68,23 @@ export const esquecer = () => { M = V = null; };
 /* ── desenho ── */
 const situacao = (k) => {
   const v = V.caixas[k], t = M.TRELLO.includes(k) ? V.trello?.caixas[k] || null : undefined;
-  return { v, t, selo: v?.falhou ? 'leitura falhou' : v?.selo || (t?.cartoes[0] ? `${n(t.cartoes[0])} fazendo` : ''), ruim: !!(v?.falhou || v?.falha_parcial), recente: [v?.ult, t?.ult].some((u) => u && Date.now() - new Date(u) < 36e5) };
+  return { v, t, selo: v?.falhou ? 'Sem leitura' : v?.selo || (t?.cartoes[0] ? `${n(t.cartoes[0])} fazendo` : ''), ruim: !!(v?.falhou || v?.falha_parcial), recente: [v?.ult, t?.ult].some((u) => u && Date.now() - new Date(u) < 36e5) };
 };
-const reto = (p) => 'M' + p.map((x) => x.join(' ')).join('L');
+// A linha para na borda do cartão: nas decisões o ponto do banco fica um pouco para dentro.
+const borda = (p, q, k) => {
+  const [x, y, w, a] = M.P[k], [px, py] = p, s = Math.sign;
+  return px === q[0] ? [px, s(q[1] - py) > 0 ? y + a : y] : [s(q[0] - px) > 0 ? x + w : x, py];
+};
+const pontas = (l, i) => { const p = l.p.map((x) => [...x]), u = p.length - 1, [de, para] = M.LIGACOES[i]; if (M.CAIXAS[de]?.forma) p[0] = borda(p[0], p[1], de); if (M.CAIXAS[para]?.forma) p[u] = borda(p[u], p[u - 1], para); return p; };
+// Caminho reto, com as quinas de 90 graus levemente arredondadas.
+const reto = (p) => p.map((c, i) => {
+  if (!i || i === p.length - 1) return `${i ? 'L' : 'M'}${c.join(' ')}`;
+  const a = p[i - 1], b = p[i + 1], para = (o) => { const d = Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]), r = Math.min(16, d / 2) / (d || 1); return [c[0] + (o[0] - c[0]) * r, c[1] + (o[1] - c[1]) * r].join(' '); };
+  return `L${para(a)}Q${c.join(' ')} ${para(b)}`;
+}).join('');
 const caixa = ([k, c]) => {
   const [x, y, w, a] = M.P[k];
-  return html`<div class="cx" role="button" tabindex="0" data-k="${k}" data-t="${c.tipo}" ${c.forma ? bruto('data-d') : ''} style="left:${x}px;top:${y}px;width:${w}px;height:${a}px">${c.forma ? html`<svg viewBox="0 0 ${w} ${a}" aria-hidden="true"><path d="M${w / 2} 1L${w - 1} ${a / 2}L${w / 2} ${a - 1}L1 ${a / 2}Z"/></svg>` : ''}<b>${c.t}</b>${c.s ? html`<span>${c.s}</span>` : ''}<i hidden></i>${c.aberto && c.tipo !== 'aberto' ? html`<em>a definir</em>` : ''}</div>`;
+  return html`<div class="cx" role="button" tabindex="0" data-k="${k}" data-t="${c.tipo}" ${c.forma ? bruto('data-d') : ''} style="left:${x}px;top:${y}px;width:${w}px;height:${a}px">${cara(c)}<div><b>${c.t}</b>${c.s ? html`<span>${c.s}</span>` : ''}</div><i hidden></i>${c.aberto && c.tipo !== 'aberto' ? html`<em>Falta definir</em>` : ''}</div>`;
 };
 function desenha() {
   const onde = mundo && [z, tx, ty], [W, H] = M.T, det0 = aberta; rodando = 0;
@@ -75,12 +92,12 @@ function desenha() {
   K = Math.min(200 / W, 150 / H);
   pinta($('.wf-palco', raiz), html`<div class="wf-tela" tabindex="0" role="region" aria-label="Mapa da operação. Use as setas para andar e mais ou menos para aproximar."><div class="wf-mundo">
   ${Object.entries(M.A).map(([k, [x, y, w, a]]) => html`<div class="ar" style="left:${x}px;top:${y}px;width:${w}px;height:${a}px"><b>${M.AREAS[k]}</b></div>`)}
-  <svg width="${W}" height="${H}" aria-hidden="true"><defs>${[['s', 'lin'], ['o', 'bo'], ['a', 'fi']].map(([i, c]) => html`<marker id="wf-${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--${c});stroke:none"/></marker>`)}</defs>${M.L.map((l, i) => html`<path class="lg${M.LIGACOES[i][3] ? ' ab' : ''}" data-i="${i}" d="${reto(l.p)}" marker-end="url(#wf-${M.LIGACOES[i][3] ? 'a' : 's'})"/>`)}</svg>
+  <svg width="${W}" height="${H}" aria-hidden="true"><defs>${[['s', 'lin'], ['o', 'bo'], ['a', 'fi']].map(([i, c]) => html`<marker id="wf-${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1.5L9 5L2 8.500" style="fill:none;stroke:var(--${c});stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"/></marker>`)}</defs>${M.L.map((l, i) => html`<path class="lg${M.LIGACOES[i][3] ? ' ab' : ''}" data-i="${i}" d="${reto(pontas(l, i))}" marker-end="url(#wf-${M.LIGACOES[i][3] ? 'a' : 's'})"/>`)}</svg>
   ${M.L.map((l, i) => html`<span class="rt${M.LIGACOES[i][3] ? ' ab' : ''}" data-i="${i}" style="left:${l.l[0]}px;top:${l.l[1]}px">${M.LIGACOES[i][2]}</span>`)}${Object.entries(M.CAIXAS).map(caixa)}</div>
-  <section class="fl wf-agora"><button type="button" class="wf-ab" data-wf="recolhe" aria-expanded="true">Agora na operação${ic('seta')}</button><small></small><ul></ul><button type="button" class="ex" data-wf="exemplo">Ver um lead percorrendo o mapa</button></section>
+  <section class="fl wf-agora"><button type="button" class="wf-ab" data-wf="recolhe" aria-expanded="true"><span>Agora na operação</span>${ic('seta')}</button><small></small><ul></ul><button type="button" class="ex" data-wf="exemplo">${ic('fluxo')}Ver o caminho de um lead</button></section>
   <button type="button" class="fl ex wf-parar" data-wf="para" hidden>Parar o exemplo</button>
-  <div class="fl wf-leg">${Object.entries(TIPOS).map(([k, [t]]) => html`<span><u data-t="${k}" style="${cor(k)}"></u>${t}</span>`)}</div>
-  <div class="fl wf-mini" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" style="width:${W * K}px;height:${H * K}px">${Object.values(M.A).map(([x, y, w, a]) => html`<rect x="${x}" y="${y}" width="${w}" height="${a}" style="fill:var(--sobre)"/>`)}${Object.entries(M.CAIXAS).map(([k, c]) => html`<rect x="${M.P[k][0]}" y="${M.P[k][1]}" width="${M.P[k][2]}" height="${M.P[k][3]}" style="fill:var(--${TIPOS[c.tipo][1]})"/>`)}<rect class="jan" style="stroke-width:${2 / K}"/></svg></div>
+  <div class="fl wf-leg">${Object.entries(TIPOS).map(([k, [t]]) => html`<span>${sinal({}, k)}${t}</span>`)}</div>
+  <div class="fl wf-mini" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" style="width:${W * K}px;height:${H * K}px">${Object.values(M.A).map(([x, y, w, a]) => html`<rect x="${x}" y="${y}" width="${w}" height="${a}" rx="60" style="fill:var(--sobre)"/>`)}${Object.entries(M.CAIXAS).map(([k, c]) => html`<rect x="${M.P[k][0]}" y="${M.P[k][1]}" width="${M.P[k][2]}" height="${M.P[k][3]}" rx="24" style="fill:var(--${TIPOS[c.tipo][1]})"/>`)}<rect class="jan" style="stroke-width:${2 / K}"/></svg></div>
   <div class="fl wf-zoom"><button type="button" data-z="-" aria-label="Afastar">−</button><button type="button" data-z="1" class="pc" aria-label="Voltar para 100%"></button><button type="button" data-z="+" aria-label="Aproximar">+</button><button type="button" data-z="t">Ver tudo</button></div>
   <aside class="fl wf-det" hidden aria-label="Detalhes"></aside></div>`);
   tela = $('.wf-tela', raiz); mundo = $('.wf-mundo', raiz); det = $('.wf-det', raiz); aberta = null; gestos(); pintaVivo();
@@ -90,13 +107,13 @@ function desenha() {
 }
 const pintaHora = () => {
   const s = raiz && $('.wf-agora small', raiz); if (!s || !V) return;
-  s.dataset.ruim = falhou; s.textContent = falhou ? `Sem conexão. Números de ${quando(V.em)}.` : `Atualizado em ${quando(V.em)}. ${aoVivo ? 'Muda sozinho quando algo acontece.' : 'Ligando o aviso ao vivo...'}`;
+  s.dataset.ruim = falhou; s.dataset.vivo = !falhou && aoVivo; s.textContent = falhou ? `Sem conexão. Lido em ${quando(V.em)}` : `${aoVivo ? 'Ao vivo. Lido' : 'Lido'} em ${quando(V.em)}`;
 };
 // Só os números: posição, aproximação e detalhe aberto continuam onde estavam.
 function pintaVivo() {
   for (const x of $$('.cx', mundo)) { const s = situacao(x.dataset.k), i = $('i', x); i.textContent = s.selo; i.hidden = !s.selo; i.className = s.ruim ? 'rm' : s.recente ? 'at' : ''; }
   pintaHora();
-  pinta($('.wf-agora ul', raiz), V.eventos.length ? V.eventos.slice(0, innerHeight < 760 ? 4 : 5).map(([d, k, t]) => html`<li><button type="button" data-ir="${k}"><span>${quando(d)}</span>${t}</button></li>`) : html`<li class="sem">${V.falhas.includes('eventos') ? 'A leitura dos últimos movimentos falhou.' : 'Nenhum movimento recente.'}</li>`);
+  pinta($('.wf-agora ul', raiz), V.eventos.length ? V.eventos.slice(0, innerHeight < 760 ? 4 : 5).map(([d, k, t]) => html`<li><button type="button" data-ir="${k}">${M.CAIXAS[k] ? cara(M.CAIXAS[k]) : tic('fluxo')}<span>${t}<small>${quando(d)}</small></span></button></li>`) : html`<li class="sem">${V.falhas.includes('eventos') ? 'Não deu para ler os últimos movimentos.' : 'Nada se moveu nas últimas horas.'}</li>`);
   if (aberta) { const a = $('.vv', det); if (a) a.outerHTML = String(medida(aberta)); }
 }
 
@@ -105,7 +122,7 @@ let z = 1, tx = 0, ty = 0, quadro = 0, K = 1, vigia = null, largura = 0, mexeu =
 const limite = (v) => Math.min(2.5, Math.max(0.08, v));
 function poe() {
   const r = tela.getBoundingClientRect(), g = 26 * z * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / z))), j = $('.jan', tela);
-  mundo.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; mundo.classList.toggle('longe', z < 0.34); mundo.style.setProperty('--ta', `${Math.max(26, Math.min(62, 13 / z))}px`);
+  mundo.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; mundo.classList.toggle('longe', z < 0.5); mundo.classList.toggle('mapa', z < 0.31); mundo.style.setProperty('--ta', `${Math.max(26, Math.min(84, 14 / z))}px`);
   tela.style.backgroundSize = `${g}px ${g}px`; tela.style.backgroundPosition = `${tx}px ${ty}px`; $('.pc', tela).textContent = `${Math.round(z * 100)}%`;
   j.setAttribute('x', -tx / z); j.setAttribute('y', -ty / z); j.setAttribute('width', r.width / z); j.setAttribute('height', r.height / z);
 }
@@ -118,8 +135,9 @@ function vai(nz, nx, ny, ms = 420) {
 }
 function zoom(f, cx, cy, ms = 0) { const r = tela.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const k = limite(z * f); mexeu = true; vai(k, cx - ((cx - tx) * k) / z, cy - ((cy - ty) * k) / z, ms); }
 function enquadra([x, y, w, a], ms) {
-  const r = tela.getBoundingClientRect(), c = celular(), topo = c ? 72 : 24, lw = r.width - (c ? 28 : 60), la = r.height - topo - (c ? 72 : 80), k = limite(Math.min(lw / w, la / a, 1.1));
-  vai(k, (r.width - w * k) / 2 - x * k, topo + (la - a * k) / 2 - y * k, ms);
+  const r = tela.getBoundingClientRect(), c = celular(), topo = c ? 72 : 24, painel = c ? 0 : $('.wf-agora', tela).classList.contains('fecha') ? 226 : 316, lw = r.width - (c ? 28 : 44 + painel), la = r.height - topo - (c ? 72 : 80), k = limite(Math.min(lw / w, la / a, 1.1)), sobra = r.width - w * k;
+  // O quadro de agora fica no canto e o mapa se afasta dele.
+  vai(k, Math.max(sobra / 2, painel ? painel + 16 : 0) - x * k, topo + (la - a * k) / 2 - y * k, ms);
 }
 function recolhe(f) { const a = $('.wf-agora', tela); a.classList.toggle('fecha', f); $('.wf-ab', a).setAttribute('aria-expanded', !f); }
 function vista(k, ms) { parte = k; mexeu = false; $$('.seg button', raiz).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === k)); polegares(raiz); recolhe(k !== 't' || celular()); enquadra(k === 't' ? [0, 0, ...M.T] : M.A[k], ms); }
@@ -182,9 +200,9 @@ function acende(k) {
 }
 function medida(k) {
   const { v, t } = situacao(k);
-  if (!v && t === undefined) return html`<div class="vv"><h3>Agora</h3><p>Ainda não há medição automática deste passo.</p></div>`;
-  return html`<div class="vv"><h3>Agora${v?.ult ? html`<small>último movimento ${quando(v.ult)}</small>` : ''}</h3>${v?.falhou ? html`<p class="rm">A leitura destes números falhou. Tente atualizar daqui a pouco.</p>` : v?.itens?.length ? html`<dl>${v.itens.map(([a, b]) => html`<div><dt>${a}</dt><dd>${numero(b)}</dd></div>`)}</dl>` : ''}
-  ${t === undefined ? '' : !t ? html`<p class="tl">Trello ainda não conectado.</p>` : html`<h4>Cartões no Trello${t.ult ? html`<small>último movimento ${quando(t.ult)}</small>` : ''}</h4><div class="tr">${['fazendo', 'esperando sócio', t.cartoes[2] === 1 ? 'bloqueado' : 'bloqueados'].map((r, i) => html`<div><b>${n(t.cartoes[i])}</b>${r}</div>`)}</div>`}</div>`;
+  if (!v && t === undefined) return html`<div class="vv"><h3>Agora</h3><p>Este passo ainda não é medido.</p></div>`;
+  return html`<div class="vv"><h3>Agora${v?.ult ? html`<small>Último movimento em ${quando(v.ult)}</small>` : ''}</h3>${v?.falhou ? html`<p class="rm">Não deu para ler estes números. Atualize daqui a pouco.</p>` : v?.itens?.length ? html`<dl>${v.itens.map(([a, b]) => html`<div><dt>${a}</dt><dd>${numero(b)}</dd></div>`)}</dl>` : ''}
+  ${t === undefined ? '' : !t ? html`<p class="tl">O Trello ainda não está ligado aqui.</p>` : html`<h4>Cartões no Trello${t.ult ? html`<small>Último movimento em ${quando(t.ult)}</small>` : ''}</h4><div class="tr">${['Fazendo', 'Esperando sócio', t.cartoes[2] === 1 ? 'Bloqueado' : 'Bloqueados'].map((r, i) => html`<div><b>${n(t.cartoes[i])}</b>${r}</div>`)}</div>`}</div>`;
 }
 const nome = (k) => M.CAIXAS[k].t + (M.CAIXAS[k].s ? `, ${M.CAIXAS[k].s}` : '');
 function mostra(k, leva) {
@@ -193,9 +211,9 @@ function mostra(k, leva) {
 }
 function abre(k, leva) {
   const c = M.CAIXAS[k]; if (!c) return; rodando = 0; if (innerWidth <= 1500) recolhe(true);
-  const liga2 = (i, o) => { const l = M.LIGACOES.filter((x) => x[i] === k); return l.length ? html`<h3>${i ? 'Recebe de' : 'Passa para'}</h3>${l.map((x) => html`<button type="button" class="ir" data-ir="${x[o]}"><b>${x[2]}</b><span>${nome(x[o])}</span></button>`)}` : ''; };
+  const liga2 = (i, o) => { const l = M.LIGACOES.filter((x) => x[i] === k); return l.length ? html`<h3>${i ? 'Recebe de' : 'Passa para'}</h3>${l.map((x) => html`<button type="button" class="ir" data-ir="${x[o]}">${cara(M.CAIXAS[x[o]])}<span><b>${nome(x[o])}</b><small>${x[2]}</small></span>${ic('seta')}</button>`)}` : ''; };
   aberta = k; det.style.cssText = cor(c.tipo); det.dataset.t = c.tipo;
-  pinta(det, html`<button type="button" class="ico-bt fe" data-wf="fecha" aria-label="Fechar detalhes">${ic('x')}</button><span class="q">${TIPOS[c.tipo][0]}</span><h2>${c.t}</h2>${c.s ? html`<p class="sb">${c.s}</p>` : ''}<p class="fz">${c.faz}</p>${c.aberto ? html`<div class="ad"><b>Falta os sócios definirem</b>${c.aberto}</div>` : ''}${medida(k)}
+  pinta(det, html`<button type="button" class="ico-bt fe" data-wf="fecha" aria-label="Fechar detalhes">${ic('x')}</button><header>${cara(c)}<div><span class="q">${TIPOS[c.tipo][0]}</span><h2>${c.t}</h2>${c.s ? html`<p class="sb">${c.s}</p>` : ''}</div></header><p class="fz">${c.faz}</p>${c.aberto ? html`<div class="ad">${tic('duvida', 'ruim')}<div><b>Falta os sócios definirem</b>${c.aberto}</div></div>` : ''}${medida(k)}
   ${c.regras ? html`<h3>Como funciona</h3><ul class="ls">${c.regras.map((r) => html`<li>${r}</li>`)}</ul>` : ''}${c.ocorr ? html`<h3>O que pode acontecer</h3><ul class="oc">${c.ocorr.map(([a, d]) => html`<li><b>${a}</b><span>${d}</span></li>`)}</ul>` : ''}${liga2(1, 0)}${liga2(0, 1)}`);
   det.hidden = false; det.scrollTop = 0; acende(k); mostra(k, leva);
 }
